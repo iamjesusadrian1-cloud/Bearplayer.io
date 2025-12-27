@@ -1,0 +1,2865 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dark Song Premium</title>
+
+    <!-- LIBRERIAS LOCALES (OFFLINE) -->
+    <script src="tailwindcss.js"></script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;800&family=Roboto+Mono:wght@400;700&family=Playfair+Display:wght@400;700&family=Lobster&display=swap" rel="stylesheet">
+    <style>
+        /* --- ESTILOS ECUALIZADOR PRO --- */
+        .eq-block {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            height: 180px;
+            padding: 10px 0;
+            user-select: none;
+            touch-action: none; /* Importante para arrastrar en móvil */
+        }
+
+        .eq-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            flex: 1;
+            height: 100%;
+            position: relative;
+        }
+
+        .el-slider.is-vertical {
+            position: relative;
+            height: 100%;
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            padding: 0 10px;
+            cursor: pointer;
+        }
+
+        .el-slider__runway {
+            width: 4px;
+            height: 100%;
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 2px;
+            position: relative;
+            pointer-events: none; /* Dejamos que el padre capture el evento */
+        }
+
+        /* Línea central de referencia */
+        .el-slider__runway::before {
+            content: ''; position: absolute; top: 50%; left: -6px; right: -6px;
+            height: 1px; background: rgba(255,255,255,0.2);
+        }
+
+        .el-slider__bar {
+            width: 4px;
+            background-color: var(--accent);
+            border-radius: 2px;
+            position: absolute;
+            bottom: 50%; /* Punto de partida centro */
+            transition: background-color 0.3s;
+            will-change: height, bottom;
+        }
+
+        .el-slider__button-wrapper {
+            position: absolute;
+            left: 50%;
+            bottom: 50%; /* Punto de partida centro */
+            transform: translateX(-50%) translateY(50%); /* Centrar botón exacto */
+            width: 20px;
+            height: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none; /* El click lo maneja el contenedor */
+            will-change: bottom;
+        }
+
+        .el-slider__button {
+            width: 12px;
+            height: 12px;
+            background-color: #fff;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(0,0,0,0.5);
+            transition: transform 0.1s;
+        }
+
+        .eq-item:hover .el-slider__button { transform: scale(1.3); }
+        .eq-item:active .el-slider__button { background-color: var(--accent); transform: scale(1.5); }
+
+        .label {
+            margin-top: 12px;
+            font-size: 9px;
+            color: #888;
+            font-weight: 600;
+            font-family: monospace;
+        }
+        :root {
+            --bg-deep: #080808;
+            --glass-surface: rgba(255, 255, 255, 0.03);
+            --glass-border: rgba(255, 255, 255, 0.06);
+            --accent: #a78bfa;
+            --accent-glow: rgba(167, 139, 250, 0.25);
+            --text-main: #ffffff;
+            --text-muted: #888888;
+            --font-main: 'Outfit', sans-serif;
+            --user-bg: none;
+            --player-bg: #050505;
+        }
+
+        * { box-sizing: border-box; -webkit-font-smoothing: antialiased; }
+
+        body {
+            background-color: var(--bg-deep);
+            background-image: var(--user-bg);
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            color: var(--text-main);
+            font-family: var(--font-main);
+            overflow: hidden; user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            height: 100vh; width: 100vw;
+            will-change: transform, opacity;
+            transition: font-family 0.3s;
+        }
+
+        /* FONDO DE VIDEO */
+        #bgVideo {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            object-fit: cover; z-index: -2; display: none; opacity: 0.6;
+        }
+
+        /* Capa oscura para legibilidad sobre fondo de usuario */
+        body::before {
+            content: ''; position: absolute; inset: 0;
+            background: rgba(0,0,0,0.6); z-index: -1;
+            pointer-events: none;
+        }
+
+        .no-scroll::-webkit-scrollbar { display: none; }
+        .no-scroll { -ms-overflow-style: none; scrollbar-width: none; }
+
+        .glass {
+            background: var(--glass-surface);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border: 1px solid var(--glass-border);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        }
+
+        .icon { width: 24px; height: 24px; fill: currentColor; display: inline-block; vertical-align: middle; }
+        .icon-lg { width: 32px; height: 32px; }
+        .icon-xl { width: 48px; height: 48px; }
+        .icon-sm { width: 18px; height: 18px; }
+
+        .song-row {
+            padding: 16px; margin-bottom: 10px; border-radius: 24px;
+            background: rgba(30, 30, 30, 0.4); /* Semi-transparente para ver fondo */
+            border: 1px solid rgba(255,255,255,0.05);
+            display: flex; align-items: center; gap: 18px;
+            transform: translateZ(0);
+            backdrop-filter: blur(4px);
+        }
+        .song-row:active { transform: scale(0.98); background: rgba(255,255,255,0.1); }
+        .song-row.playing {
+            background: color-mix(in srgb, var(--accent) 20%, rgba(0,0,0,0.7));
+            border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+            box-shadow: 0 4px 20px -5px var(--accent-glow);
+        }
+        .song-row.playing .title { color: var(--accent); font-weight: 700; }
+
+        /* --- PLAYER MAXIMIZADO --- */
+        #playerView {
+            position: fixed; inset: 0; z-index: 50;
+            background-color: var(--player-bg);
+            background-image: linear-gradient(180deg, rgba(255,255,255,0.02) 0%, rgba(0,0,0,0.9) 100%);
+            transform: translateY(110%);
+            transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+            display: flex; flex-direction: column;
+            padding-bottom: env(safe-area-inset-bottom);
+            will-change: transform;
+        }
+        #playerView.active { transform: translateY(0); }
+
+        .cover-container {
+            position: relative; width: 80vw; max-width: 320px; aspect-ratio: 1/1; margin: 0 auto; z-index: 2;
+        }
+        .cover-box {
+            width: 100%; height: 100%; border-radius: 40px; overflow: hidden;
+            position: relative; z-index: 2;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+            border: 1px solid rgba(255,255,255,0.05);
+            transition: transform 0.3s;
+            will-change: transform;
+        }
+
+        .playing-anim .cover-box { animation: breathe 4s ease-in-out infinite; }
+        @keyframes breathe {
+            0%, 100% { transform: scale(1); box-shadow: 0 25px 50px -12px rgba(0,0,0,0.7); }
+            50% { transform: scale(1.02); box-shadow: 0 35px 60px -12px rgba(167, 139, 250, 0.15); }
+        }
+
+        .play-btn-hero {
+            width: 72px; height: 72px; border-radius: 50%;
+            background: #ffffff; color: #000;
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 30px rgba(255,255,255,0.15); transition: transform 0.1s;
+        }
+        .play-btn-hero:active { transform: scale(0.95); }
+
+        input[type=range] {
+            -webkit-appearance: none; width: 100%;
+            background: rgba(255,255,255,0.1); height: 10px; border-radius: 99px;
+            cursor: pointer; outline: none;
+        }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; border: none; height: 10px; width: 0; background: transparent; }
+
+        .btn-icon { color: var(--text-muted); transition: color 0.2s, transform 0.1s; }
+        .btn-icon:active { transform: scale(0.9); }
+        .btn-active { color: var(--accent) !important; text-shadow: 0 0 12px var(--accent-glow); }
+        .fx-btn-active { background: var(--accent) !important; color: #fff !important; border-color: transparent !important; box-shadow: 0 8px 20px -5px var(--accent-glow); }
+
+        .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(8px); z-index: 80; display: none; align-items: flex-end; opacity: 0; transition: opacity 0.2s; }
+        .modal-bg.open { display: flex; opacity: 1; }
+
+        /* CORRECCIÓN: touch-action: pan-y permite el scroll vertical nativo */
+        .sheet { width: 100%; background: #121212; border-top-left-radius: 36px; border-top-right-radius: 36px; padding: 32px 24px; transform: translateY(100%); transition: transform 0.3s cubic-bezier(0.19, 1, 0.22, 1); border-top: 1px solid rgba(255,255,255,0.08); max-height: 90vh; overflow-y: auto; touch-action: pan-y; }
+
+        .modal-bg.open .sheet { transform: translateY(0); }
+        .sheet.dragging { transition: none !important; }
+
+        .modal-bg.keyboard-active { align-items: flex-start; padding-top: 10vh; }
+        .modal-bg.keyboard-active .sheet { transform: translateY(0); max-height: 100vh; border-radius: 20px; }
+
+        .sheet::before {
+            content: '';
+            display: block; width: 40px; height: 4px;
+            background: rgba(255,255,255,0.2); border-radius: 10px;
+            margin: -10px auto 20px auto;
+        }
+
+        #scannerView { position: fixed; inset: 0; background: #000; z-index: 90; display: none; flex-direction: column; }
+        #scannerView.active { display: flex; }
+        #cameraFeed { width: 100%; height: 100%; object-fit: cover; }
+        #qrCanvas { display: none; }
+        .scan-overlay { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; flex-direction: column; pointer-events: none; }
+        .scan-overlay button { pointer-events: auto; }
+        .scan-frame { width: 250px; height: 250px; border: 2px solid var(--accent); border-radius: 20px; position: relative; box-shadow: 0 0 0 100vmax rgba(0,0,0,0.6); }
+        .scan-line { height: 2px; background: var(--accent); width: 100%; position: absolute; top: 0; }
+        .anim-scan { animation: scan 2s infinite linear; }
+        @keyframes scan { 0% {top:0} 100% {top:100%} }
+        .qr-placeholder { width: 180px; height: 180px; background: white; padding: 10px; border-radius: 20px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+
+        #driveMode { position: fixed; inset: 0; background: #000; z-index: 100; display: none; flex-direction: column; }
+        #driveMode.active { display: flex; }
+        .drive-btn { flex: 1; margin: 8px; border-radius: 28px; background: #181818; font-size: 36px; color: #fff; display: flex; align-items: center; justify-content: center; }
+        .drive-btn:active { background: var(--accent); color: #fff; }
+
+        #scanDebug { position: absolute; top: 20px; left: 20px; color: #0f0; font-family: monospace; font-size: 10px; z-index: 60; pointer-events: none; text-shadow: 0 1px 2px black; }
+        #viz { display: none !important; }
+
+        #modalRecap .sheet { background-color: #000000 !important; border-top: 1px solid #333; }
+        #modalProfile .sheet { overflow-y: auto; max-height: 85vh; }
+
+        /* VISUALIZER CANVAS */
+        #visualizerCanvas {
+            position: absolute;
+            bottom: 0; left: 0; width: 100%; height: 50%;
+            z-index: 10; pointer-events: none;
+            opacity: 0.8;
+            mask-image: linear-gradient(to top, black 20%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to top, black 20%, transparent 100%);
+        }
+
+        /* LYRICS OVERLAY */
+        #lyricsOverlay {
+            position: absolute; inset: 0; z-index: 20;
+            background: rgba(0,0,0,0.85); backdrop-filter: blur(10px);
+            border-radius: 40px;
+            display: none; flex-direction: column;
+            padding: 30px 20px;
+            transition: opacity 0.3s;
+            opacity: 0;
+        }
+        #lyricsOverlay.active { display: flex; opacity: 1; }
+        #lyricsText {
+            font-size: 18px; line-height: 1.8; color: white;
+            text-align: center; white-space: pre-wrap;
+            overflow-y: auto; height: 100%;
+            font-weight: 500; font-family: 'Outfit', sans-serif;
+        }
+        #lyricsText::-webkit-scrollbar { display: none; }
+
+        /* Boton de Sort activo */
+        .sort-active { border-color: var(--accent) !important; color: var(--accent) !important; }
+
+        /* PIN Input */
+        .pin-dot { width: 12px; height: 12px; border-radius: 50%; background: #333; margin: 0 8px; transition: background 0.2s; }
+        .pin-dot.filled { background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    </style>
+</head>
+<!-- MODAL TEMA DEL REPRODUCTOR -->
+<div id="modalPlayerTheme" class="modal-bg" style="z-index: 100;">
+    <div class="sheet">
+        <h3 class="text-white font-bold text-xl mb-6">Apariencia Reproductor</h3>
+
+        <!-- SECCIÓN 1: COLOR SÓLIDO -->
+        <div class="mb-8">
+            <p class="text-xs font-bold text-gray-500 uppercase mb-3">Color de Fondo</p>
+            <div class="flex gap-4 overflow-x-auto no-scroll pb-2">
+                <!-- Color Negro Puro -->
+                <button onclick="setPlayerStyle('color', '#000000')" class="w-12 h-12 rounded-full bg-black border border-white/20 flex-shrink-0"></button>
+                <!-- Color Defecto -->
+                <button onclick="setPlayerStyle('color', '#050505')" class="w-12 h-12 rounded-full bg-[#050505] border border-white/20 flex-shrink-0"></button>
+                <!-- Gradientes predefinidos -->
+                <button onclick="setPlayerStyle('gradient', 'linear-gradient(to bottom, #1a1a2e, #16213e)')" class="w-12 h-12 rounded-full border border-white/20 flex-shrink-0" style="background: linear-gradient(to bottom, #1a1a2e, #16213e)"></button>
+                <button onclick="setPlayerStyle('gradient', 'linear-gradient(to bottom, #2d0b00, #000000)')" class="w-12 h-12 rounded-full border border-white/20 flex-shrink-0" style="background: linear-gradient(to bottom, #2d0b00, #000000)"></button>
+                <button onclick="setPlayerStyle('gradient', 'linear-gradient(to bottom, #001f3f, #000000)')" class="w-12 h-12 rounded-full border border-white/20 flex-shrink-0" style="background: linear-gradient(to bottom, #001f3f, #000000)"></button>
+
+                <!-- Picker -->
+                <div class="relative w-12 h-12 rounded-full overflow-hidden border border-white/20 flex-shrink-0 bg-white/10 flex items-center justify-center">
+                    <span class="icon text-white" data-icon="edit"></span>
+                    <input type="color" onchange="setPlayerStyle('color', this.value)" class="absolute inset-0 opacity-0 w-full h-full">
+                </div>
+            </div>
+        </div>
+
+        <!-- SECCIÓN 2: VIDEO DE FONDO -->
+        <div class="mb-6">
+            <p class="text-xs font-bold text-gray-500 uppercase mb-3">Video Dinámico</p>
+
+            <button onclick="document.getElementById('playerVideoInput').click()" class="w-full h-24 rounded-2xl border-2 border-dashed border-white/10 flex flex-col items-center justify-center bg-white/5 active:bg-white/10 transition-colors">
+                <span class="icon text-[var(--accent)] icon-lg mb-2" data-icon="film"></span>
+                <span class="text-sm font-bold text-white">Seleccionar Video</span>
+                <span class="text-[10px] text-gray-500">Se reproducirá en bucle de fondo</span>
+            </button>
+
+            <button onclick="clearPlayerVideo()" class="mt-3 w-full py-3 text-red-400 font-bold text-xs bg-red-500/10 rounded-xl border border-red-500/10">
+                Quitar Video
+            </button>
+
+            <input type="file" id="playerVideoInput" accept="video/*" class="hidden" onchange="setPlayerVideo(this)">
+        </div>
+
+        <button onclick="closeModals()" class="w-full py-3.5 bg-white text-black font-bold rounded-full mt-4">CERRAR</button>
+    </div>
+</div>
+<!-- MODAL ECUALIZADOR PRO -->
+<div id="modalEq" class="modal-bg" style="z-index: 95;">
+    <div class="sheet">
+        <div class="flex justify-between items-center mb-6">
+            <button onclick="closeEqModal()" class="text-gray-400 flex items-center gap-2">
+                <span class="icon" data-icon="prev"></span> <span class="text-xs font-bold">Volver</span>
+            </button>
+            <h3 class="text-white font-bold text-lg">Estudio EQ</h3>
+            <button onclick="setEqPreset('flat')" class="text-[10px] font-bold text-gray-400 bg-white/5 px-3 py-1.5 rounded-full border border-white/5">RESET</button>
+        </div>
+
+        <!-- CONTENEDOR DE SLIDERS -->
+        <div class="eq-block" id="eqContainer">
+            <!-- Los sliders se generan aquí, pero usaremos tu estructura -->
+            <!-- PREAMP (Label 0) -> Freq estimada 30Hz -->
+            <div class="eq-item" onmousedown="startDrag(event, 0)" ontouchstart="startDrag(event, 0)">
+                <div class="el-slider is-vertical">
+                    <div class="el-slider__runway">
+                        <div id="bar-0" class="el-slider__bar" style="height: 0%; bottom: 50%;"></div>
+                        <div id="btn-0" class="el-slider__button-wrapper" style="bottom: 50%;">
+                            <div class="el-slider__button"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="label">30</div>
+            </div>
+
+            <!-- 60Hz -->
+            <div class="eq-item" onmousedown="startDrag(event, 1)" ontouchstart="startDrag(event, 1)">
+                <div class="el-slider is-vertical">
+                    <div class="el-slider__runway">
+                        <div id="bar-1" class="el-slider__bar" style="height: 0%; bottom: 50%;"></div>
+                        <div id="btn-1" class="el-slider__button-wrapper" style="bottom: 50%;">
+                            <div class="el-slider__button"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="label">60</div>
+            </div>
+
+            <!-- 170Hz -->
+            <div class="eq-item" onmousedown="startDrag(event, 2)" ontouchstart="startDrag(event, 2)">
+                <div class="el-slider is-vertical">
+                    <div class="el-slider__runway">
+                        <div id="bar-2" class="el-slider__bar" style="height: 0%; bottom: 50%;"></div>
+                        <div id="btn-2" class="el-slider__button-wrapper" style="bottom: 50%;">
+                            <div class="el-slider__button"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="label">170</div>
+            </div>
+
+            <!-- 310Hz -->
+            <div class="eq-item" onmousedown="startDrag(event, 3)" ontouchstart="startDrag(event, 3)">
+                <div class="el-slider is-vertical">
+                    <div class="el-slider__runway">
+                        <div id="bar-3" class="el-slider__bar" style="height: 0%; bottom: 50%;"></div>
+                        <div id="btn-3" class="el-slider__button-wrapper" style="bottom: 50%;">
+                            <div class="el-slider__button"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="label">310</div>
+            </div>
+
+            <!-- 600Hz -->
+            <div class="eq-item" onmousedown="startDrag(event, 4)" ontouchstart="startDrag(event, 4)">
+                <div class="el-slider is-vertical">
+                    <div class="el-slider__runway">
+                        <div id="bar-4" class="el-slider__bar" style="height: 0%; bottom: 50%;"></div>
+                        <div id="btn-4" class="el-slider__button-wrapper" style="bottom: 50%;">
+                            <div class="el-slider__button"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="label">600</div>
+            </div>
+
+            <!-- 1k -->
+            <div class="eq-item" onmousedown="startDrag(event, 5)" ontouchstart="startDrag(event, 5)">
+                <div class="el-slider is-vertical">
+                    <div class="el-slider__runway">
+                        <div id="bar-5" class="el-slider__bar" style="height: 0%; bottom: 50%;"></div>
+                        <div id="btn-5" class="el-slider__button-wrapper" style="bottom: 50%;">
+                            <div class="el-slider__button"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="label">1k</div>
+            </div>
+
+            <!-- 3k -->
+            <div class="eq-item" onmousedown="startDrag(event, 6)" ontouchstart="startDrag(event, 6)">
+                <div class="el-slider is-vertical">
+                    <div class="el-slider__runway">
+                        <div id="bar-6" class="el-slider__bar" style="height: 0%; bottom: 50%;"></div>
+                        <div id="btn-6" class="el-slider__button-wrapper" style="bottom: 50%;">
+                            <div class="el-slider__button"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="label">3k</div>
+            </div>
+
+            <!-- 6k -->
+            <div class="eq-item" onmousedown="startDrag(event, 7)" ontouchstart="startDrag(event, 7)">
+                <div class="el-slider is-vertical">
+                    <div class="el-slider__runway">
+                        <div id="bar-7" class="el-slider__bar" style="height: 0%; bottom: 50%;"></div>
+                        <div id="btn-7" class="el-slider__button-wrapper" style="bottom: 50%;">
+                            <div class="el-slider__button"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="label">6k</div>
+            </div>
+
+            <!-- 12k -->
+            <div class="eq-item" onmousedown="startDrag(event, 8)" ontouchstart="startDrag(event, 8)">
+                <div class="el-slider is-vertical">
+                    <div class="el-slider__runway">
+                        <div id="bar-8" class="el-slider__bar" style="height: 0%; bottom: 50%;"></div>
+                        <div id="btn-8" class="el-slider__button-wrapper" style="bottom: 50%;">
+                            <div class="el-slider__button"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="label">12k</div>
+            </div>
+
+            <!-- 14k -->
+            <div class="eq-item" onmousedown="startDrag(event, 9)" ontouchstart="startDrag(event, 9)">
+                <div class="el-slider is-vertical">
+                    <div class="el-slider__runway">
+                        <div id="bar-9" class="el-slider__bar" style="height: 0%; bottom: 50%;"></div>
+                        <div id="btn-9" class="el-slider__button-wrapper" style="bottom: 50%;">
+                            <div class="el-slider__button"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="label">14k</div>
+            </div>
+
+            <!-- 16k -->
+            <div class="eq-item" onmousedown="startDrag(event, 10)" ontouchstart="startDrag(event, 10)">
+                <div class="el-slider is-vertical">
+                    <div class="el-slider__runway">
+                        <div id="bar-10" class="el-slider__bar" style="height: 0%; bottom: 50%;"></div>
+                        <div id="btn-10" class="el-slider__button-wrapper" style="bottom: 50%;">
+                            <div class="el-slider__button"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="label">16k</div>
+            </div>
+        </div>
+
+        <!-- Presets -->
+        <div class="grid grid-cols-4 gap-2 mt-8">
+            <button onclick="setEqPreset('bass')" class="p-2 bg-white/5 rounded-lg border border-white/10 text-[10px] font-bold text-gray-300">Bass</button>
+            <button onclick="setEqPreset('vocal')" class="p-2 bg-white/5 rounded-lg border border-white/10 text-[10px] font-bold text-gray-300">Vocal</button>
+            <button onclick="setEqPreset('rock')" class="p-2 bg-white/5 rounded-lg border border-white/10 text-[10px] font-bold text-gray-300">Rock</button>
+            <button onclick="setEqPreset('pop')" class="p-2 bg-white/5 rounded-lg border border-white/10 text-[10px] font-bold text-gray-300">Pop</button>
+        </div>
+    </div>
+</div>
+<body>
+
+<!-- VIDEO DE FONDO -->
+<video id="bgVideo" autoplay loop muted playsinline></video>
+
+<div id="libraryView" class="flex flex-col h-screen w-full relative">
+    <div class="px-6 pt-8 pb-2 z-20 flex-shrink-0 bg-gradient-to-b from-black via-black/90 to-transparent">
+
+        <div class="flex justify-between items-center mb-4">
+            <div>
+                <h1 class="text-3xl font-bold text-white tracking-tight">Bear<span class="text-[var(--accent)]">Player</span></h1>
+                <div class="flex items-center gap-2 mt-1 opacity-60">
+                    <div id="connectionDot" class="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse"></div>
+                    <p id="statusText" class="text-[10px] font-semibold tracking-widest uppercase">Buscando...</p>
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="handleConvertClick()" class="w-10 h-10 rounded-full bg-[var(--accent)] text-black flex items-center justify-center active:scale-90 transition-transform shadow-lg shadow-purple-500/20">
+                    <span class="icon icon-sm" data-icon="film"></span>
+                </button>
+
+                <button onclick="openRecap()" class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white active:scale-90 transition-transform border border-white/5 backdrop-blur-md">
+                    <span class="icon icon-sm" data-icon="chart"></span>
+                </button>
+
+                <button onclick="openProfile()" class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-white active:scale-90 transition-transform border border-white/5 backdrop-blur-md">
+                    <span class="icon icon-sm" data-icon="user"></span>
+                </button>
+            </div>
+        </div>
+
+        <div class="flex gap-3 overflow-x-auto no-scroll mb-4 pb-1">
+            <button onclick="setTab('all')" id="tab-all" class="px-6 py-2 rounded-full bg-[var(--accent)] text-white font-semibold text-xs transition-all shadow-lg whitespace-nowrap">Canciones</button>
+            <button onclick="setTab('fav')" id="tab-fav" class="px-6 py-2 rounded-full bg-white/5 border border-white/10 text-gray-400 font-semibold text-xs transition-all whitespace-nowrap">Favoritos</button>
+            <button onclick="setTab('playlists')" id="tab-playlists" class="px-6 py-2 rounded-full bg-white/5 border border-white/10 text-gray-400 font-semibold text-xs transition-all whitespace-nowrap">Playlists</button>
+            <button onclick="setTab('recent')" id="tab-recent" class="px-6 py-2.5 rounded-full bg-white/5 border border-white/10 text-gray-400 font-semibold text-xs transition-all whitespace-nowrap backdrop-blur-md">Recientes</button>
+        </div>
+
+        <div class="flex gap-2 items-center w-full">
+            <div class="relative group flex-grow">
+                <div class="absolute left-4 top-3 text-gray-500"><span class="icon icon-sm" data-icon="search"></span></div>
+                <input type="text" id="searchBox" oninput="runSearch()" placeholder="Buscar canción..."
+                       class="w-full bg-white/5 border border-white/10 rounded-2xl pl-10 pr-4 py-2.5 text-white text-sm font-medium outline-none focus:border-[var(--accent)] focus:bg-black/80 transition-all">
+            </div>
+            <button onclick="openSortMenu()" class="w-10 h-10 flex-shrink-0 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center text-gray-400 active:scale-95 transition-transform">
+                <span class="icon icon-sm" data-icon="sort"></span>
+            </button>
+        </div>
+
+        <input type="file" id="convertVideoInput" accept="video/*" class="hidden" onchange="mockConvertVideo(this)">
+    </div>
+
+    <div id="songContainer" class="flex-grow overflow-y-auto px-4 pb-36 pt-2 scroll-smooth">
+        <div id="scanState" class="h-64 flex flex-col items-center justify-center text-center opacity-90">
+            <div class="relative w-16 h-16 mb-6 flex items-center justify-center">
+                <div class="absolute inset-0 rounded-full border-2 border-[var(--accent)] opacity-20 animate-ping"></div>
+                <span class="icon text-[var(--accent)] icon-xl" data-icon="note"></span>
+            </div>
+            <p class="text-sm font-semibold text-white mb-4 shadow-black drop-shadow-md">Esperando música...</p>
+            <button onclick="manualForceScan()" class="px-8 py-4 bg-[var(--accent)] text-black rounded-full text-sm font-bold shadow-lg active:scale-95 transition-all flex items-center gap-2">
+                <span class="icon" data-icon="refresh"></span>
+                ESCANEAR AHORA
+            </button>
+        </div>
+
+        <div id="noResults" class="hidden h-32 flex-col items-center justify-center text-gray-400 gap-4 mt-8">
+            <p class="font-medium text-sm drop-shadow-md">No se encontró música</p>
+            <button onclick="manualForceScan()" class="px-4 py-2 bg-white/10 rounded-full text-xs font-bold border border-white/10 backdrop-blur-md">Reintentar</button>
+        </div>
+
+        <div id="playlistContainer" class="hidden flex-col gap-2">
+            <div class="flex gap-2 mb-4">
+                <button onclick="openCreatePlaylist()" class="flex-1 py-4 rounded-2xl border-2 border-dashed border-white/20 text-gray-300 flex items-center justify-center gap-2 hover:border-[var(--accent)] hover:text-[var(--accent)] transition-colors backdrop-blur-md bg-black/20">
+                    <span class="icon" data-icon="plus"></span>
+                    <span class="text-xs font-bold uppercase tracking-widest">Crear</span>
+                </button>
+            </div>
+            <div id="playlistsList" class="flex flex-col gap-3"></div>
+        </div>
+    </div>
+
+    <!-- Mini Player -->
+    <div id="miniPlayer" onclick="openPlayer()" class="fixed bottom-6 left-4 right-4 glass p-2 rounded-[22px] flex items-center gap-3.5 z-40 transform translate-y-32 transition-transform duration-500 will-change-transform bg-black/60 backdrop-blur-xl border border-white/10">
+        <img id="miniCover" src="fondo_music.png" class="w-12 h-12 rounded-xl object-cover bg-[#222]" onerror="this.src='fondo_music.png'">
+        <div class="flex-grow min-w-0 flex flex-col justify-center">
+            <h4 id="miniTitle" class="text-sm font-bold text-white truncate">Dark Song</h4>
+            <p id="miniArtist" class="text-[11px] text-gray-400 truncate">Toca para abrir</p>
+        </div>
+        <div class="flex items-center pr-2 gap-2">
+            <button onclick="event.stopPropagation(); togglePlay()" class="w-10 h-10 rounded-full bg-white text-black flex items-center justify-center active:scale-90 transition-transform">
+                <span id="miniIcon" class="icon" data-icon="play"></span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- PLAYER VIEW MAXIMIZADO -->
+
+<div id="playerView">
+    <video id="playerLocalVideo" autoplay loop muted playsinline class="absolute inset-0 w-full h-full object-cover hidden" style="z-index: -1;"></video>
+    <div id="playerOverlay" class="absolute inset-0 bg-black/40 hidden" style="z-index: -1;"></div>
+
+    <div class="px-6 pt-12 pb-4 flex justify-between items-center w-full z-10 flex-shrink-0 relative">
+        <button onclick="closePlayer()" class="w-12 h-12 rounded-full bg-black/20 backdrop-blur-md border border-white/10 flex items-center justify-center text-white active:scale-90 transition-transform shadow-lg">
+            <span class="icon icon-lg" data-icon="down"></span>
+        </button>
+
+        <div class="flex flex-col items-center opacity-90">
+            <span class="text-[10px] font-bold tracking-[0.2em] text-gray-400 uppercase">Reproduciendo</span>
+        </div>
+
+        <div class="flex gap-2">
+            <button onclick="openPlayerTheme()" class="w-12 h-12 rounded-full bg-black/20 backdrop-blur-md border border-white/10 flex items-center justify-center text-white active:scale-90 transition-transform">
+                <span class="icon icon-sm" data-icon="edit"></span>
+            </button>
+            <button onclick="toggleLyrics()" id="btnLyrics" class="w-12 h-12 rounded-full bg-black/20 backdrop-blur-md border border-white/10 flex items-center justify-center text-white active:scale-90 transition-transform">
+                <span class="icon icon-sm" data-icon="lyrics"></span>
+            </button>
+        </div>
+    </div>
+
+    <div class="flex-grow flex flex-col items-center justify-center relative w-full px-8 min-h-0">
+        <div id="coverContainerAnim" class="cover-container">
+            <div class="cover-box">
+                <img id="fullCover" src="fondo_music.png" class="w-full h-full object-cover" onerror="this.src='fondo_music.png'">
+                <canvas id="visualizerCanvas"></canvas>
+                <div id="lyricsOverlay">
+                    <p id="lyricsText">No hay letra disponible.</p>
+                    <button onclick="openEditLyrics()" class="mt-4 px-4 py-2 bg-white/20 rounded-full text-xs font-bold text-white border border-white/10">Añadir/Editar Letra</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="text-center mt-8 w-full">
+            <h2 id="fullTitle" class="text-2xl font-bold text-white mb-1 line-clamp-1 px-4">Selecciona Música</h2>
+            <div class="flex justify-center items-center gap-2 mt-1">
+                <p id="fullArtist" class="text-base text-[var(--accent)] font-medium opacity-90 line-clamp-1">...</p>
+                <span id="fullGenre" class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-gray-400 hidden">Pop</span>
+                <button onclick="openEditMetadata()" class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-[var(--accent)] hover:text-black transition-colors ml-1 backdrop-blur-sm">
+                    <span class="icon icon-sm" data-icon="edit"></span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="w-full px-8 pb-10 flex-shrink-0 bg-gradient-to-t from-black via-black/50 to-transparent pt-4">
+        <div id="activeFxBadges" class="flex justify-center gap-2 mb-6 h-5 min-h-[20px]"></div>
+
+        <div class="mb-6 group">
+            <input type="range" id="progress" min="0" max="100" value="0" class="mb-2">
+            <div class="flex justify-between text-[11px] font-medium text-gray-500 font-mono">
+                <span id="currTime">0:00</span>
+                <span id="totTime">0:00</span>
+            </div>
+        </div>
+
+        <div class="flex justify-between items-center mb-8 px-2">
+            <button onclick="toggleShuffle()" id="btnShuffle" class="btn-icon"><span class="icon icon-lg" data-icon="shuffle"></span></button>
+            <div class="flex items-center gap-6">
+                <button onclick="prev()" class="btn-icon text-white hover:text-[var(--accent)]"><span class="icon icon-lg" data-icon="prev"></span></button>
+                <button onclick="togglePlay()" class="play-btn-hero">
+                    <span id="mainIcon" class="icon icon-lg" style="color:black" data-icon="play"></span>
+                </button>
+                <button onclick="next()" class="btn-icon text-white hover:text-[var(--accent)]"><span class="icon icon-lg" data-icon="next"></span></button>
+            </div>
+            <button onclick="toggleRepeat()" id="btnRepeat" class="btn-icon"><span class="icon icon-lg" data-icon="repeat"></span></button>
+        </div>
+
+        <div class="flex justify-between px-4 pt-4 border-t border-white/5">
+            <button onclick="openFx()" class="flex flex-col items-center gap-1.5 btn-icon">
+                <div class="relative">
+                    <span class="icon" data-icon="faders"></span>
+                    <span id="fxDot" class="absolute -top-1 -right-1 w-1.5 h-1.5 rounded-full bg-[var(--accent)] hidden"></span>
+                </div>
+                <span class="text-[9px] font-bold tracking-wider">EFECTOS</span>
+            </button>
+            <button onclick="toggleVisualizer()" id="btnViz" class="flex flex-col items-center gap-1.5 btn-icon">
+                <span class="icon" data-icon="wave"></span>
+                <span class="text-[9px] font-bold tracking-wider">ONDA</span>
+            </button>
+            <button onclick="openAddToPlaylistModal()" class="flex flex-col items-center gap-1.5 btn-icon">
+                <span class="icon" data-icon="plus"></span>
+                <span class="text-[9px] font-bold tracking-wider">ADD</span>
+            </button>
+            <button onclick="toggleFav()" class="flex flex-col items-center gap-1.5 btn-icon">
+                <span id="favIcon" class="icon" data-icon="heart"></span>
+                <span class="text-[9px] font-bold tracking-wider">FAV</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+
+<div class="flex-grow flex flex-col items-center justify-center relative w-full px-8">
+    <div id="coverContainerAnim" class="cover-container">
+        <div class="cover-box">
+            <img id="fullCover" src="fondo_music.png" class="w-full h-full object-cover" onerror="this.src='fondo_music.png'">
+            <!-- CANVAS DEL VISUALIZADOR -->
+            <canvas id="visualizerCanvas"></canvas>
+            <!-- OVERLAY DE LETRA -->
+            <div id="lyricsOverlay">
+                <p id="lyricsText">No hay letra disponible.</p>
+                <button onclick="openEditLyrics()" class="mt-4 px-4 py-2 bg-white/20 rounded-full text-xs font-bold text-white border border-white/10">Añadir/Editar Letra</button>
+            </div>
+        </div>
+    </div>
+    <div class="text-center mt-8 w-full">
+        <h2 id="fullTitle" class="text-2xl font-bold text-white mb-1 line-clamp-1 px-4">Selecciona Música</h2>
+        <div class="flex justify-center items-center gap-2 mt-1">
+            <p id="fullArtist" class="text-base text-[var(--accent)] font-medium opacity-90 line-clamp-1">...</p>
+            <span id="fullGenre" class="text-[10px] px-2 py-0.5 rounded-full bg-white/10 text-gray-400 hidden">Pop</span>
+            <button onclick="openEditMetadata()" class="w-7 h-7 rounded-full bg-white/10 flex items-center justify-center text-white hover:bg-[var(--accent)] hover:text-black transition-colors ml-1 backdrop-blur-sm">
+                <span class="icon icon-sm" data-icon="edit"></span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<div class="w-full px-8 pb-10 flex-shrink-0 bg-gradient-to-t from-black via-black/50 to-transparent">
+    <div id="activeFxBadges" class="flex justify-center gap-2 mb-6 h-5 min-h-[20px]"></div>
+
+    <div class="mb-6 group">
+        <input type="range" id="progress" min="0" max="100" value="0" class="mb-2">
+        <div class="flex justify-between text-[11px] font-medium text-gray-500 font-mono">
+            <span id="currTime">0:00</span>
+            <span id="totTime">0:00</span>
+        </div>
+    </div>
+
+    <div class="flex justify-between items-center mb-8 px-2">
+        <button onclick="toggleShuffle()" id="btnShuffle" class="btn-icon"><span class="icon icon-lg" data-icon="shuffle"></span></button>
+        <div class="flex items-center gap-6">
+            <button onclick="prev()" class="btn-icon text-white hover:text-[var(--accent)]"><span class="icon icon-lg" data-icon="prev"></span></button>
+            <button onclick="togglePlay()" class="play-btn-hero">
+                <span id="mainIcon" class="icon icon-lg" style="color:black" data-icon="play"></span>
+            </button>
+            <button onclick="next()" class="btn-icon text-white hover:text-[var(--accent)]"><span class="icon icon-lg" data-icon="next"></span></button>
+        </div>
+        <button onclick="toggleRepeat()" id="btnRepeat" class="btn-icon"><span class="icon icon-lg" data-icon="repeat"></span></button>
+    </div>
+
+    <div class="flex justify-between px-4 pt-4 border-t border-white/5">
+        <button onclick="openFx()" class="flex flex-col items-center gap-1.5 btn-icon">
+            <div class="relative">
+                <span class="icon" data-icon="faders"></span>
+                <span id="fxDot" class="absolute -top-1 -right-1 w-1.5 h-1.5 rounded-full bg-[var(--accent)] hidden"></span>
+            </div>
+            <span class="text-[9px] font-bold tracking-wider">EFECTOS</span>
+        </button>
+        <!-- BOTÓN VISUALIZADOR -->
+        <button onclick="toggleVisualizer()" id="btnViz" class="flex flex-col items-center gap-1.5 btn-icon">
+            <span class="icon" data-icon="wave"></span>
+            <span class="text-[9px] font-bold tracking-wider">ONDA</span>
+        </button>
+        <button onclick="openAddToPlaylistModal()" class="flex flex-col items-center gap-1.5 btn-icon">
+            <span class="icon" data-icon="plus"></span>
+            <span class="text-[9px] font-bold tracking-wider">ADD</span>
+        </button>
+        <button onclick="toggleFav()" class="flex flex-col items-center gap-1.5 btn-icon">
+            <span id="favIcon" class="icon" data-icon="heart"></span>
+            <span class="text-[9px] font-bold tracking-wider">FAV</span>
+        </button>
+    </div>
+</div>
+</div>
+
+<!-- Modal FX -->
+<div id="modalFx" class="modal-bg"><div class="sheet">
+    <div class="flex justify-between items-center mb-6">
+        <h3 class="text-white font-bold text-xl">Audio Studio</h3>
+        <button onclick="resetFX()" class="text-[10px] font-bold text-red-400 bg-red-500/10 px-3 py-1.5 rounded-full">RESETEAR</button>
+    </div>
+    <!-- Botón dentro de modalFx -->
+    <button onclick="openEqModal()" class="p-4 bg-white/5 rounded-2xl border border-white/5 transition-all active:scale-95 text-left flex flex-col justify-center relative overflow-hidden group">
+        <span class="icon text-yellow-400 mb-2 icon-lg" data-icon="faders"></span>
+        <p class="text-white font-bold text-sm">Ecualizador</p>
+        <p class="text-gray-500 text-[10px]">Ajuste Manual</p>
+    </button>
+    <div class="grid grid-cols-2 gap-3 mb-6">
+        <!-- BOTÓN BOOST 200% -->
+        <button onclick="toggleEffect('boost')" id="fx-boost" class="col-span-2 p-4 bg-white/5 rounded-2xl border border-white/5 transition-all active:scale-95 text-left flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-red-500/20 flex items-center justify-center text-red-400">
+                <span class="icon" data-icon="speaker"></span>
+            </div>
+            <div>
+                <p class="text-white font-bold text-sm">Volume Boost 200%</p>
+                <p class="text-gray-500 text-[10px]">Duplica la potencia (Sin saturar)</p>
+            </div>
+        </button>
+
+        <button onclick="toggleEffect('slowed')" id="fx-slowed" class="p-4 bg-white/5 rounded-2xl border border-white/5 transition-all active:scale-95 text-left">
+            <span class="icon text-violet-400 mb-2 icon-lg" data-icon="turtle"></span>
+            <p class="text-white font-bold text-sm">Slowed + Reverb</p>
+            <p class="text-gray-500 text-[10px]">Atmosférico mejorado</p>
+        </button>
+        <button onclick="toggleEffect('nightcore')" id="fx-nightcore" class="p-4 bg-white/5 rounded-2xl border border-white/5 transition-all active:scale-95 text-left">
+            <span class="icon text-blue-400 mb-2 icon-lg" data-icon="lightning"></span>
+            <p class="text-white font-bold text-sm">Nightcore</p>
+            <p class="text-gray-500 text-[10px]">Rápido + Pitch</p>
+        </button>
+        <button onclick="toggleEffect('8d')" id="fx-8d" class="p-4 bg-white/5 rounded-2xl border border-white/5 transition-all active:scale-95 text-left">
+            <span class="icon text-emerald-400 mb-2 icon-lg" data-icon="headphone"></span>
+            <p class="text-white font-bold text-sm">8D Audio</p>
+            <p class="text-gray-500 text-[10px]">Orbital</p>
+        </button>
+        <button onclick="toggleEffect('bass')" id="fx-bass" class="p-4 bg-white/5 rounded-2xl border border-white/5 transition-all active:scale-95 text-left">
+            <span class="icon text-orange-400 mb-2 icon-lg" data-icon="speaker"></span>
+            <p class="text-white font-bold text-sm">Super Bass</p>
+            <p class="text-gray-500 text-[10px]">Boost Profundo</p>
+        </button>
+    </div>
+    <button onclick="closeModals()" class="w-full py-3.5 bg-white text-black font-bold text-sm rounded-full active:scale-98 transition-transform">HECHO</button>
+</div></div>
+
+<!-- MODAL SORT -->
+<div id="modalSort" class="modal-bg">
+    <div class="sheet">
+        <h3 class="text-white font-bold text-xl mb-4">Ordenar por</h3>
+        <div class="flex flex-col gap-2 mb-4">
+            <button onclick="setSort('date')" id="sort-date" class="w-full p-4 bg-white/5 rounded-2xl border border-white/5 flex items-center justify-between active:scale-98 transition-all text-white font-bold text-sm">
+                <span>📅 Recientes (Default)</span>
+            </button>
+            <button onclick="setSort('az')" id="sort-az" class="w-full p-4 bg-white/5 rounded-2xl border border-white/5 flex items-center justify-between active:scale-98 transition-all text-white font-bold text-sm">
+                <span>🔤 A - Z (Título)</span>
+            </button>
+            <button onclick="setSort('za')" id="sort-za" class="w-full p-4 bg-white/5 rounded-2xl border border-white/5 flex items-center justify-between active:scale-98 transition-all text-white font-bold text-sm">
+                <span>🔠 Z - A (Título)</span>
+            </button>
+            <button onclick="setSort('artist')" id="sort-artist" class="w-full p-4 bg-white/5 rounded-2xl border border-white/5 flex items-center justify-between active:scale-98 transition-all text-white font-bold text-sm">
+                <span>🎤 Artista (A - Z)</span>
+            </button>
+        </div>
+        <button onclick="closeModals()" class="w-full py-3.5 bg-[#222] text-gray-400 font-bold rounded-full">Cancelar</button>
+    </div>
+</div>
+
+<!-- Modal Edit Lyrics -->
+<div id="modalEditLyrics" class="modal-bg">
+    <div class="sheet" style="height: 80vh;">
+        <h3 class="text-white font-bold text-xl mb-4">Editar Letra</h3>
+        <textarea id="lyricsInput" class="w-full h-64 bg-white/5 border border-white/10 rounded-2xl p-4 text-white text-sm outline-none mb-4" placeholder="Pega aquí la letra de la canción..."></textarea>
+        <button onclick="saveLyrics()" class="w-full py-3.5 bg-[var(--accent)] text-black font-bold rounded-full mb-3">GUARDAR LETRA</button>
+        <button onclick="closeModals()" class="w-full py-3 text-gray-500 font-bold text-sm">Cancelar</button>
+    </div>
+</div>
+
+<div id="driveMode"><div class="flex-1 flex flex-col items-center justify-center p-8 text-center bg-[#111]"><h2 id="driveTitle" class="text-3xl font-bold text-white mb-2 line-clamp-2">--</h2><p id="driveArtist" class="text-xl text-[var(--accent)]">--</p></div><div class="h-64 flex w-full border-t border-white/10"><button onclick="prev()" class="drive-btn"><span class="icon icon-xl" data-icon="prev"></span></button><button onclick="togglePlay()" class="drive-btn bg-[var(--accent)] text-black"><span id="drivePlayIcon" class="icon icon-xl" data-icon="play"></span></button><button onclick="next()" class="drive-btn"><span class="icon icon-xl" data-icon="next"></span></button></div><button onclick="toggleDriveMode()" class="p-8 text-center text-red-400 font-bold uppercase tracking-widest text-lg bg-[#080808]">SALIR</button></div>
+
+<div id="modalEdit" class="modal-bg"><div class="sheet"><h3 class="text-white font-bold text-xl mb-4">Editar Canción</h3>
+    <div class="flex justify-center mb-6 relative">
+        <div class="w-40 h-40 rounded-2xl overflow-hidden bg-white/5 relative shadow-xl border border-white/10">
+            <img id="editCoverPreview" src="" class="w-full h-full object-cover">
+            <button onclick="document.getElementById('editCoverInput').click()" class="absolute inset-0 bg-black/60 flex flex-col items-center justify-center text-white opacity-0 hover:opacity-100 transition-opacity">
+                <span class="icon icon-lg" data-icon="image"></span>
+                <span class="text-[10px] font-bold mt-2 uppercase tracking-wide">Cambiar Foto</span>
+            </button>
+        </div>
+    </div>
+    <div class="space-y-4 mb-6">
+        <div><label class="text-xs text-gray-500 ml-1">Título</label><input type="text" id="editTitle" class="w-full bg-[#222] border border-white/10 rounded-xl px-4 py-3 text-white outline-none focus:border-[var(--accent)]"></div>
+        <div><label class="text-xs text-gray-500 ml-1">Artista</label><input type="text" id="editArtist" class="w-full bg-[#222] border border-white/10 rounded-xl px-4 py-3 text-white outline-none focus:border-[var(--accent)]"></div>
+        <div><label class="text-xs text-gray-500 ml-1">Género</label><input type="text" id="editGenre" placeholder="Ej. Rock, Pop..." class="w-full bg-[#222] border border-white/10 rounded-xl px-4 py-3 text-white outline-none focus:border-[var(--accent)]"></div>
+    </div>
+    <!-- OPCION: OCULTAR EN BÓVEDA -->
+    <button onclick="addToVault()" class="w-full py-4 mb-3 bg-red-500/10 text-red-400 font-bold text-xs rounded-xl flex items-center justify-center gap-2 border border-red-500/20">
+        <span class="icon" data-icon="lock"></span> Ocultar en Bóveda
+    </button>
+    <input type="file" id="editCoverInput" accept="image/*" class="hidden" onchange="previewEditCover(this)">
+    <button onclick="saveMetadata()" class="w-full py-3.5 bg-[var(--accent)] text-black font-bold rounded-full mb-3">GUARDAR CAMBIOS</button>
+    <button onclick="closeModals()" class="w-full py-3 text-gray-500 font-bold text-sm">Cancelar</button>
+</div></div>
+
+<!-- NUEVO RECAP ESTILO MINIMALISTA NEGRO -->
+<div id="modalRecap" class="modal-bg">
+    <div class="sheet overflow-y-auto">
+        <div class="flex flex-col items-start w-full">
+            <h2 class="text-[var(--accent)] font-bold text-xs tracking-[0.3em] uppercase mb-2">Estadísticas</h2>
+            <h1 class="text-white font-bold text-4xl mb-8">TU RECAP</h1>
+
+            <div class="grid grid-cols-2 gap-4 w-full mb-8">
+                <div class="bg-[#111] border border-[#222] p-5 rounded-2xl flex flex-col justify-between h-32">
+                    <span class="icon text-gray-500" data-icon="note"></span>
+                    <div>
+                        <p class="text-3xl font-bold text-white" id="recapCount">0</p>
+                        <p class="text-xs text-gray-500 font-bold uppercase mt-1">Canciones</p>
+                    </div>
+                </div>
+                <div class="bg-[#111] border border-[#222] p-5 rounded-2xl flex flex-col justify-between h-32">
+                    <span class="icon text-[var(--accent)]" data-icon="play"></span>
+                    <div>
+                        <p class="text-3xl font-bold text-white" id="recapMinutes">0</p>
+                        <p class="text-xs text-gray-500 font-bold uppercase mt-1">Minutos</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="w-full bg-gradient-to-r from-[#111] to-black border border-[#222] p-6 rounded-3xl mb-8 relative overflow-hidden">
+                <div class="absolute right-[-20px] top-[-20px] w-32 h-32 bg-[var(--accent)] opacity-10 rounded-full blur-2xl"></div>
+                <p class="text-xs text-gray-400 font-bold uppercase mb-2 relative z-10">Artista Más Escuchado</p>
+                <p id="recapArtist" class="text-3xl font-bold text-white relative z-10 truncate">--</p>
+                <p id="recapGenre" class="text-sm text-[var(--accent)] font-medium mt-1 relative z-10">--</p>
+            </div>
+
+            <h3 class="text-white font-bold text-lg mb-4">Historial Reciente</h3>
+            <div id="recapSongList" class="w-full flex flex-col gap-3 mb-8"></div>
+
+            <button onclick="closeModals()" class="w-full py-4 bg-white text-black font-bold rounded-full mt-auto active:scale-95 transition-transform">CERRAR</button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL PERFIL -->
+<div id="modalProfile" class="modal-bg">
+    <div class="sheet">
+        <div class="flex items-center gap-4 mb-8">
+            <div class="w-16 h-16 rounded-full bg-gradient-to-br from-[var(--accent)] to-purple-900 flex items-center justify-center text-white text-2xl font-bold shadow-lg">
+                <span class="icon icon-xl" data-icon="user"></span>
+            </div>
+            <div>
+                <h3 class="text-white font-bold text-2xl">Mi Perfil</h3>
+                <p class="text-gray-400 text-xs">Personaliza tu experiencia</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 mb-6">
+            <div class="bg-white/5 p-4 rounded-2xl border border-white/5">
+                <p class="text-[10px] font-bold text-gray-400 uppercase">Canciones</p>
+                <p id="profileStatsTotal" class="text-xl font-bold text-white">0</p>
+            </div>
+            <button onclick="openRecap()" class="bg-[#111] p-4 rounded-2xl border border-white/10 text-left active:scale-95 transition-transform">
+                <div class="mb-2 text-[var(--accent)]"><span class="icon icon-lg" data-icon="note"></span></div>
+                <p class="text-[10px] font-bold text-gray-400 uppercase">Estadísticas</p>
+                <p class="text-white font-bold text-sm mt-1">Ver Historial</p>
+            </button>
+        </div>
+
+        <!-- BOTON BOVEDA -->
+        <button onclick="openVault()" class="w-full mb-2 py-4 bg-[#1a1a1a] text-white font-bold text-sm rounded-2xl border border-white/10 flex items-center gap-4 px-4 hover:bg-[#222] transition-colors">
+            <div class="bg-yellow-600 text-white p-2 rounded-lg"><span class="icon" data-icon="lock"></span></div>
+            <div class="text-left">
+                <p class="font-bold">Bóveda Privada</p>
+                <p class="text-[10px] text-gray-400">Canciones ocultas</p>
+            </div>
+        </button>
+
+        <!-- BOTONES DE FUNCIONES EXTRA -->
+        <div class="flex flex-col gap-2 mb-6">
+
+            <!-- BOTÓN FONDO DE VIDEO -->
+            <button onclick="document.getElementById('bgVideoInput').click()" class="w-full py-4 bg-white/10 text-white font-bold text-sm rounded-2xl border border-white/10 flex items-center gap-4 px-4 hover:bg-white/20 transition-colors">
+                <div class="bg-blue-500 text-white p-2 rounded-lg"><span class="icon" data-icon="image"></span></div>
+                <div class="text-left">
+                    <p class="font-bold">Fondo de Video</p>
+                    <p class="text-[10px] text-gray-400">Elige un video de galería</p>
+                </div>
+            </button>
+            <input type="file" id="bgVideoInput" accept="video/*" class="hidden" onchange="setVideoBackground(this)">
+        </div>
+
+        <div class="space-y-4 mb-8">
+            <div>
+                <p class="text-xs font-bold text-gray-500 uppercase mb-3 ml-2">Apariencia</p>
+                <!-- Fondo Personalizado (IMAGEN) -->
+                <button onclick="document.getElementById('bgInput').click()" class="w-full p-4 bg-white/5 rounded-2xl border border-white/5 flex items-center justify-between mb-3 active:scale-98 transition-transform">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center"><span class="icon" data-icon="image"></span></div>
+                        <div class="text-left">
+                            <p class="text-sm font-bold text-white">Fondo de Imagen</p>
+                            <p class="text-[10px] text-gray-400">Imagen estática</p>
+                        </div>
+                    </div>
+                    <span class="text-[var(--accent)] text-xs font-bold">CAMBIAR</span>
+                </button>
+                <input type="file" id="bgInput" accept="image/*" class="hidden" onchange="setCustomBackground(this)">
+
+                <div class="flex gap-2 overflow-x-auto no-scroll pb-2 px-1 mb-2">
+                    <button onclick="setThemeColor('#a78bfa')" class="w-10 h-10 rounded-full bg-[#a78bfa] border-2 border-transparent hover:scale-110 transition shadow-lg"></button>
+                    <button onclick="setThemeColor('#3b82f6')" class="w-10 h-10 rounded-full bg-[#3b82f6] border-2 border-transparent hover:scale-110 transition shadow-lg"></button>
+                    <button onclick="setThemeColor('#ef4444')" class="w-10 h-10 rounded-full bg-[#ef4444] border-2 border-transparent hover:scale-110 transition shadow-lg"></button>
+                    <button onclick="setThemeColor('#22c55e')" class="w-10 h-10 rounded-full bg-[#22c55e] border-2 border-transparent hover:scale-110 transition shadow-lg"></button>
+                    <button onclick="setThemeColor('#eab308')" class="w-10 h-10 rounded-full bg-[#eab308] border-2 border-transparent hover:scale-110 transition shadow-lg"></button>
+                    <button onclick="setThemeColor('#ec4899')" class="w-10 h-10 rounded-full bg-[#ec4899] border-2 border-transparent hover:scale-110 transition shadow-lg"></button>
+                    <div class="relative w-10 h-10 rounded-full overflow-hidden border-2 border-white/20">
+                        <input type="color" onchange="setThemeColor(this.value)" class="absolute inset-0 w-full h-full p-0 border-0 opacity-0 cursor-pointer">
+                        <div class="w-full h-full bg-gradient-to-br from-white to-black flex items-center justify-center"><span class="icon icon-sm text-black" data-icon="edit"></span></div>
+                    </div>
+                </div>
+
+                <div class="p-3 bg-white/5 rounded-2xl border border-white/5 flex items-center justify-between">
+                    <p class="text-xs font-bold text-white ml-2">Color del Reproductor</p>
+                    <div class="relative w-8 h-8 rounded-full overflow-hidden border border-white/20">
+                        <input type="color" onchange="setPlayerBg(this.value)" class="absolute inset-0 w-full h-full p-0 border-0 opacity-0 cursor-pointer">
+                        <div class="w-full h-full bg-[var(--player-bg)]"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <p class="text-xs font-bold text-gray-500 uppercase mb-3 ml-2">Audio</p>
+                <div class="p-4 bg-white/5 rounded-2xl border border-white/5 flex items-center justify-between mb-3">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-white/10 p-2 rounded-full"><span class="icon" data-icon="faders"></span></div>
+                        <div class="text-left">
+                            <p class="text-sm font-bold text-white">Crossfade (Mix)</p>
+                            <p id="crossfadeText" class="text-[10px] text-gray-400">Entrelazar canciones</p>
+                        </div>
+                    </div>
+                    <button onclick="toggleCrossfade()" id="btnCrossfade" class="w-12 h-6 bg-gray-700 rounded-full relative transition-colors"><div class="w-4 h-4 bg-white rounded-full absolute top-1 left-1 transition-transform"></div></button>
+                </div>
+
+                <button onclick="toggleAudioOutput()" class="w-full p-4 bg-white/5 rounded-2xl border border-white/5 flex items-center justify-between active:scale-98 transition-transform text-left">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-white/10 p-2 rounded-full"><span class="icon" data-icon="speaker"></span></div>
+                        <div>
+                            <p class="text-sm font-bold text-white">Salida de Audio</p>
+                            <p id="audioOutText" class="text-[10px] text-gray-400">Automático</p>
+                        </div>
+                    </div>
+                    <span class="text-xs font-bold bg-white/10 px-3 py-1 rounded-full">CAMBIAR</span>
+                </button>
+            </div>
+        </div>
+
+        <button onclick="manualForceScan()" class="w-full py-4 bg-white/5 text-white rounded-2xl font-bold flex justify-center items-center gap-2 active:scale-98 transition-transform border border-white/5">
+            <span class="icon" data-icon="refresh"></span>
+            <span>Re-escanear Biblioteca</span>
+        </button>
+
+        <button onclick="closeModals()" class="w-full py-3.5 bg-[#222] text-gray-400 font-bold rounded-full mt-4">Cerrar</button>
+    </div>
+</div>
+
+<div id="modalNewPlaylist" class="modal-bg">
+    <div class="sheet">
+        <h3 class="text-white font-bold text-xl mb-4">Nueva Playlist</h3>
+        <input type="text" id="newPlaylistName" placeholder="Nombre"
+               onfocus="document.getElementById('modalNewPlaylist').classList.add('keyboard-active')"
+               onblur="document.getElementById('modalNewPlaylist').classList.remove('keyboard-active')"
+               class="w-full bg-[#222] border border-white/10 rounded-xl px-4 py-3 text-white mb-6 outline-none focus:border-[var(--accent)]">
+        <button onclick="createPlaylist()" class="w-full py-3.5 bg-[var(--accent)] text-black font-bold rounded-full mb-3">CREAR</button>
+        <button onclick="closeModals()" class="w-full py-3 text-gray-500 font-bold text-sm">Cancelar</button>
+    </div>
+</div>
+
+<!-- Modal PIN Bóveda -->
+<div id="modalVaultPin" class="modal-bg">
+    <div class="sheet flex flex-col items-center">
+        <div class="w-16 h-16 rounded-full bg-yellow-500/20 text-yellow-500 flex items-center justify-center mb-4">
+            <span class="icon icon-xl" data-icon="lock"></span>
+        </div>
+        <h3 id="vaultPinTitle" class="text-white font-bold text-xl mb-2">Bóveda Privada</h3>
+        <p id="vaultPinDesc" class="text-gray-400 text-xs mb-6 text-center">Ingresa tu PIN para acceder</p>
+
+        <div class="flex gap-4 mb-6">
+            <div id="pin1" class="pin-dot"></div>
+            <div id="pin2" class="pin-dot"></div>
+            <div id="pin3" class="pin-dot"></div>
+            <div id="pin4" class="pin-dot"></div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-4 w-full max-w-xs mb-4">
+            <button onclick="typePin(1)" class="p-4 bg-white/5 rounded-full text-xl font-bold">1</button>
+            <button onclick="typePin(2)" class="p-4 bg-white/5 rounded-full text-xl font-bold">2</button>
+            <button onclick="typePin(3)" class="p-4 bg-white/5 rounded-full text-xl font-bold">3</button>
+            <button onclick="typePin(4)" class="p-4 bg-white/5 rounded-full text-xl font-bold">4</button>
+            <button onclick="typePin(5)" class="p-4 bg-white/5 rounded-full text-xl font-bold">5</button>
+            <button onclick="typePin(6)" class="p-4 bg-white/5 rounded-full text-xl font-bold">6</button>
+            <button onclick="typePin(7)" class="p-4 bg-white/5 rounded-full text-xl font-bold">7</button>
+            <button onclick="typePin(8)" class="p-4 bg-white/5 rounded-full text-xl font-bold">8</button>
+            <button onclick="typePin(9)" class="p-4 bg-white/5 rounded-full text-xl font-bold">9</button>
+            <div class="p-4"></div>
+            <button onclick="typePin(0)" class="p-4 bg-white/5 rounded-full text-xl font-bold">0</button>
+            <button onclick="typePin(-1)" class="p-4 flex items-center justify-center text-red-400"><span class="icon" data-icon="trash"></span></button>
+        </div>
+        <button onclick="closeModals()" class="text-gray-500 font-bold text-sm py-2">Cancelar</button>
+    </div>
+</div>
+
+<!-- Modal Bóveda Contenido -->
+<div id="modalVault" class="modal-bg">
+    <div class="sheet" style="height: 90vh;">
+        <div class="flex justify-between items-center mb-6">
+            <div class="flex items-center gap-3">
+                <span class="icon text-yellow-500" data-icon="lock"></span>
+                <h3 class="text-white font-bold text-xl">Bóveda</h3>
+            </div>
+            <button onclick="closeModals()" class="text-xs font-bold text-gray-500 bg-white/10 px-3 py-1 rounded-full">SALIR</button>
+        </div>
+        <button onclick="openVaultAddMenu()" class="w-full mb-4 py-3 bg-yellow-600/20 text-yellow-500 font-bold text-xs rounded-xl flex items-center justify-center gap-2 border border-yellow-600/20">
+            <span class="icon" data-icon="plus"></span> Añadir Música
+        </button>
+        <p class="text-xs text-gray-500 mb-4">Estas canciones están ocultas de la lista principal.</p>
+        <div id="vaultList" class="flex flex-col gap-2"></div>
+    </div>
+</div>
+
+<!-- Modal Añadir a Bóveda -->
+<div id="modalVaultAdd" class="modal-bg">
+    <div class="sheet" style="height: 80vh;">
+        <h3 class="text-white font-bold text-xl mb-4">Ocultar Música</h3>
+        <div id="vaultAddList" class="flex flex-col gap-2 overflow-y-auto" style="max-height: 60vh;"></div>
+        <button onclick="closeModals()" class="w-full py-3 text-gray-500 font-bold text-sm mt-4">Cancelar</button>
+    </div>
+</div>
+
+<div id="modalAddTo" class="modal-bg"><div class="sheet"><h3 class="text-white font-bold text-xl mb-4">Agregar a Playlist</h3><div id="addToPlaylistList" class="flex flex-col gap-2 mb-6 max-h-60 overflow-y-auto"></div><button onclick="closeModals()" class="w-full py-3 text-gray-500 font-bold text-sm">Cancelar</button></div></div>
+
+<!-- Modal Edición Playlist -->
+<div id="modalEditPlaylist" class="modal-bg"><div class="sheet">
+    <h3 class="text-white font-bold text-xl mb-4">Personalizar Playlist</h3>
+    <div class="flex flex-col items-center mb-6">
+        <div class="w-32 h-32 rounded-2xl overflow-hidden bg-white/5 relative border border-white/10 mb-4 shadow-lg">
+            <img id="editPlCoverPreview" src="" class="w-full h-full object-cover">
+            <div id="editPlColorPreview" class="w-full h-full hidden"></div>
+            <button onclick="document.getElementById('plCoverInput').click()" class="absolute inset-0 bg-black/50 flex flex-col items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
+                <span class="icon text-white" data-icon="image"></span>
+            </button>
+        </div>
+        <p class="text-xs text-gray-400">Toca para cambiar imagen</p>
+    </div>
+
+    <div class="mb-6">
+        <p class="text-xs text-gray-500 mb-2">Color de Playlist</p>
+        <div class="flex gap-3 overflow-x-auto pb-2">
+            <button onclick="setPlColorEdit('')" class="w-10 h-10 rounded-full border border-white/20 bg-transparent flex items-center justify-center"><span class="text-xs text-white">X</span></button>
+            <button onclick="setPlColorEdit('#ef4444')" class="w-10 h-10 rounded-full bg-red-500"></button>
+            <button onclick="setPlColorEdit('#f97316')" class="w-10 h-10 rounded-full bg-orange-500"></button>
+            <button onclick="setPlColorEdit('#eab308')" class="w-10 h-10 rounded-full bg-yellow-500"></button>
+            <button onclick="setPlColorEdit('#22c55e')" class="w-10 h-10 rounded-full bg-green-500"></button>
+            <button onclick="setPlColorEdit('#3b82f6')" class="w-10 h-10 rounded-full bg-blue-500"></button>
+            <button onclick="setPlColorEdit('#a855f7')" class="w-10 h-10 rounded-full bg-purple-500"></button>
+            <button onclick="setPlColorEdit('#ec4899')" class="w-10 h-10 rounded-full bg-pink-500"></button>
+        </div>
+    </div>
+
+    <input type="file" id="plCoverInput" accept="image/*" class="hidden" onchange="previewPlCover(this)">
+    <input type="hidden" id="editPlId">
+    <button onclick="savePlaylistMetadata()" class="w-full py-3.5 bg-[var(--accent)] text-black font-bold rounded-full mb-3">GUARDAR</button>
+    <button onclick="closeModals()" class="w-full py-3 text-gray-500 font-bold text-sm">Cancelar</button>
+</div></div>
+
+<input type="file" id="coverInput" accept="image/*" class="hidden">
+
+<script>
+    const DEFAULT_COVER = 'fondo_music.png';
+    let state = {
+        playlist: [], displayList: [], queue: [], currentTrackId: null,
+        currentContextList: [],
+        playing: false, shuffle: false, repeat: 0, outputSpeaker: false,
+        favs: JSON.parse(localStorage.getItem('favs')||'[]'),
+        playlists: JSON.parse(localStorage.getItem('playlists')||'[]'),
+        fx: { slowed: false, nightcore: false, is8d: false, bass: false, boost: false }, // Removed karaoke
+        currentView: 'all',
+        crossfade: false,
+        eqValues: [0, 0, 0, 0, 0],
+        stats: JSON.parse(localStorage.getItem('stats')||'{"played":0, "totalSeconds": 0, "artists":{}, "genres":{}, "history":[]}'),
+        visualizerEnabled: false,
+        sortMode: 'date',
+        vault: JSON.parse(localStorage.getItem('vault')||'[]'), // IDs of hidden songs
+        vaultPin: localStorage.getItem('vaultPin')
+    };
+    let tempPlCover = null;
+    let tempPlColor = null;
+    let tempEditCover = null;
+    let trackingInterval = null;
+    let currentPinInput = ""; // Temp pin input
+
+    const ICON_PATHS = {
+        play: "M8 5v14l11-7z", pause: "M6 19h4V5H6v14zm8-14v14h4V5h-4z",
+        next: "M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z", prev: "M6 6h2v12H6zm3.5 6l8.5 6V6z",
+        shuffle: "M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z",
+        repeat: "M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v6z",
+        down: "M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z",
+        share: "M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z",
+        qr: "M3 3h6v6H3V3zm2 2v2h2V5H5zm8-2h6v6h-6V3zm2 2v2h2V5H5zm8-2h6v6h-6V3zm2 2v2h2V5h-2zM3 13h6v6H3v-6zm2 2v2h2v-2H5zm13-2h1v2h-1v-2zm-1 2h-2v1h2v-1zm-4 2h1v1h-1v-1zm-1-3h1v3h-1v-3zm3 4h1v1h-1v-1zm2 1h1v1h-1v-1zm-4-1h2v1h-2v-1zm-4 2h1v1h-1v-1zm2 0h2v1h-2v-1z",
+        gear: "M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0 .59-.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.58 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z",
+        note: "M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z",
+        search: "M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z",
+        faders: "M9 3L5 6.99h3V14h2V6.99h3L9 3zm7 14.01V10h-2v7.01h-3L15 21l4-3.99h-3z",
+        car: "M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z",
+        refresh: "M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-7.99 8s3.57 8 7.99 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
+        image: "M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z",
+        turtle: "M20 12c0-1.1-.9-2-2-2V9c0-1.1-.9-2-2-2H8C5.79 7 4 8.79 4 11v5h2c0 1.1.9 2 2 2s2-.9 2-2h4c0 1.1.9 2 2 2s2-.9 2-2h2v-2.07c1.13-.35 2-1.34 2-2.93zM9 16c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm7 0c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z",
+        lightning: "M7 2v11h3v9l7-12h-4l4-8z",
+        headphone: "M12 3c-4.97 0-9 4.03-9 9v7c0 1.1.9 2 2 2h4v-8H5v-1c0-3.87 3.13-7 7-7s7 3.13 7 7v1h-4v8h4c1.1 0 2-.9 2-2v-7c0-4.97-4.03-9-9-9z",
+        speaker: "M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z",
+        heart: "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z",
+        plus: "M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
+        folder: "M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z",
+        trash: "M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
+        edit: "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
+        user: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z",
+        chart: "M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z",
+        bluetooth: "M17.71 7.71L12 2h-1v7.58L6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 11 14.41V22h1l5.71-5.71L13.41 12l4.3-4.29zM13 5.83l1.88 1.88L13 9.58V5.83zm1.88 10.46L13 18.17v-3.75l1.88 1.88z",
+        film: "M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z",
+        wave: "M14 6l-3.8 5.7L8.6 7.7 5 13h14l-5-7z", // Icono provisional de onda
+        lyrics: "M4 4h10v2H4V4zm0 4h10v2H4V8zm0 4h6v2H4v-2zm12-8h4v2h-4V4zm0 4h4v2h-4V8zm0 4h4v2h-4v-2z",
+        sort: "M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z",
+        lock: "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2 .9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3 3.1-3 1.71 0 3.1 1.29 3.1 3v2z"
+    };
+
+    function loadIcons() {
+        document.querySelectorAll('.icon').forEach(el => {
+            const key = el.getAttribute('data-icon');
+            if(ICON_PATHS[key]) {
+                el.innerHTML = `<svg class="icon-svg ${el.classList.contains('icon-xl')?'icon-xl':el.classList.contains('icon-lg')?'icon-lg':el.classList.contains('icon-sm')?'icon-sm':'icon-svg'}" viewBox="0 0 24 24"><path d="${ICON_PATHS[key]}"/></svg>`;
+            }
+        });
+    }
+
+    // --- SISTEMA DOBLE REPRODUCTOR ---
+    let audioCtx;
+    let playerA = { el: new Audio(), source: null, gain: null };
+    let playerB = { el: new Audio(), source: null, gain: null };
+    let activePlayer = 'A'; // 'A' o 'B'
+    let isCrossfading = false;
+    let analyser, dataArray; // Visualizer vars
+
+    // Componentes globales audio
+    let masterGain, compressor, dryBus, wetBus, lowPassNode, bassNode, pannerNode;
+    let eqNodes = [];
+    let angle8d = 0;
+    let pannerInterval = null;
+
+    // PreAmp Node (For Volume Boost)
+    let preAmp;
+
+    playerA.el.crossOrigin = "anonymous";
+    playerB.el.crossOrigin = "anonymous";
+
+    async function initAudio() {
+        if(audioCtx) {
+            if(audioCtx.state === 'suspended') audioCtx.resume();
+            return;
+        }
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContext({ latencyHint: 'playback' });
+
+        // Nodos Principales
+        preAmp = audioCtx.createGain();
+        preAmp.gain.value = state.fx.boost ? 2.0 : 0.6;
+
+        bassNode = audioCtx.createBiquadFilter(); bassNode.type = 'lowshelf'; bassNode.frequency.value = 150; bassNode.gain.value = 0;
+        lowPassNode = audioCtx.createBiquadFilter(); lowPassNode.type = 'lowpass'; lowPassNode.frequency.value = 22000; lowPassNode.Q.value = 0.5;
+
+        // EQ
+        const freqs = [60, 250, 1000, 4000, 12000];
+        let lastNode = lowPassNode;
+        eqNodes = freqs.map((f, i) => {
+             const node = audioCtx.createBiquadFilter(); node.frequency.value = f;
+             node.type = i === 0 ? 'lowshelf' : (i === 4 ? 'highshelf' : 'peaking');
+             node.gain.value = state.eqValues[i] || 0;
+             return node;
+        });
+        eqNodes.forEach(node => { lastNode.connect(node); lastNode = node; });
+
+        // FX Chain
+        dryBus = audioCtx.createGain();
+        lastNode.connect(dryBus);
+
+        // VISUALIZER NODE
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 64; // Low res for cleaner bars
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+
+        pannerNode = audioCtx.createStereoPanner();
+        compressor = audioCtx.createDynamicsCompressor();
+        masterGain = audioCtx.createGain();
+
+        // Conexiones
+        playerA.source = audioCtx.createMediaElementSource(playerA.el);
+        playerA.gain = audioCtx.createGain();
+        playerA.source.connect(playerA.gain);
+        playerA.gain.connect(preAmp);
+
+        playerB.source = audioCtx.createMediaElementSource(playerB.el);
+        playerB.gain = audioCtx.createGain();
+        playerB.source.connect(playerB.gain);
+        playerB.gain.connect(preAmp);
+
+        preAmp.connect(bassNode);
+        bassNode.connect(lowPassNode);
+
+        dryBus.connect(pannerNode);
+        pannerNode.connect(compressor);
+        compressor.connect(masterGain);
+        masterGain.connect(audioCtx.destination);
+
+        // Connect Analyser to Output to visualize what we hear
+        masterGain.connect(analyser);
+
+        applyEffects();
+
+        setupPlayerListeners(playerA.el, 'A');
+        setupPlayerListeners(playerB.el, 'B');
+    }
+
+    // --- VISUALIZER LOGIC ---
+    function toggleVisualizer() {
+        state.visualizerEnabled = !state.visualizerEnabled;
+        const btn = document.getElementById('btnViz');
+        const canvas = document.getElementById('visualizerCanvas');
+
+        if (state.visualizerEnabled) {
+            btn.classList.add('btn-active');
+            canvas.style.display = 'block';
+            drawVisualizer();
+        } else {
+            btn.classList.remove('btn-active');
+            canvas.style.display = 'none';
+        }
+    }
+
+    function drawVisualizer() {
+        if (!state.visualizerEnabled || !state.playing) return;
+        requestAnimationFrame(drawVisualizer);
+
+        if (!analyser) return;
+
+        analyser.getByteFrequencyData(dataArray);
+        const canvas = document.getElementById('visualizerCanvas');
+        const ctx = canvas.getContext('2d');
+        const width = canvas.width;
+        const height = canvas.height;
+
+        ctx.clearRect(0, 0, width, height);
+
+        const barWidth = (width / analyser.frequencyBinCount) * 1.5;
+        let barHeight;
+        let x = 0;
+
+        for (let i = 0; i < analyser.frequencyBinCount; i++) {
+            barHeight = dataArray[i] / 2; // Scale down
+
+            // Gradient color based on accent
+            ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#a78bfa';
+
+            // Draw bar from bottom
+            ctx.fillRect(x, height - barHeight, barWidth, barHeight);
+
+            x += barWidth + 1;
+        }
+    }
+
+    function setupPlayerListeners(el, id) {
+        el.ontimeupdate = () => {
+            if(el.duration && activePlayer === id) {
+                updateProgress(el);
+            }
+            if(el.duration && !isCrossfading && !el.paused && el.volume > 0.1) {
+                 const left = el.duration - el.currentTime;
+                 if(state.crossfade && left <= 4 && left > 0) {
+                     if(state.currentTrackId && state.queue.find(t => t.id === state.currentTrackId)) {
+                         isCrossfading = true;
+                         next(true);
+                     }
+                 }
+            }
+        };
+        el.onended = () => {
+            if(!isCrossfading && activePlayer === id) {
+                stopRecapTracking();
+                next();
+            }
+        };
+    }
+
+    function updateProgress(el) {
+        const pct = (el.currentTime/el.duration)*100;
+        const slider = document.getElementById('progress');
+        slider.value = pct || 0;
+        slider.style.background = `linear-gradient(to right, var(--accent) ${pct}%, rgba(255,255,255,0.1) ${pct}%)`;
+        document.getElementById('currTime').innerText = fmt(el.currentTime);
+        document.getElementById('totTime').innerText = fmt(el.duration);
+        if(Math.floor(el.currentTime)%2 === 0) {
+             const t = state.playlist.find(x => x.id === state.currentTrackId);
+             if(t && state.playing) notifyAndroid(t, true);
+        }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+        const anim = document.getElementById('coverContainerAnim');
+        if (document.hidden) { if(anim) anim.classList.remove('playing-anim'); }
+        else { if(state.playing && anim) anim.classList.add('playing-anim'); if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); }
+    });
+
+    function applyEffects() {
+        if(!audioCtx) return;
+        const el = activePlayer === 'A' ? playerA.el : playerB.el;
+        const now = audioCtx.currentTime;
+
+        el.playbackRate = 1.0;
+        el.preservesPitch = true;
+
+        const targetGain = state.fx.boost ? 2.0 : 0.6;
+        preAmp.gain.setTargetAtTime(targetGain, now, 0.1);
+
+        lowPassNode.frequency.setTargetAtTime(22000, now, 0.1);
+        bassNode.gain.setTargetAtTime(0, now, 0.1);
+        eqNodes.forEach((node, i) => node.gain.setTargetAtTime(state.eqValues[i], now, 0.1));
+
+        if(state.fx.is8d) {
+            if(!pannerInterval) pannerInterval = setInterval(() => { angle8d += 0.02; if(pannerNode) pannerNode.pan.value = Math.sin(angle8d); }, 50);
+        } else {
+            if(pannerInterval) { clearInterval(pannerInterval); pannerInterval = null; }
+            if(pannerNode) pannerNode.pan.setTargetAtTime(0, now, 0.1);
+        }
+
+        if(state.fx.slowed) {
+            el.playbackRate = 0.85; el.preservesPitch = false;
+            lowPassNode.frequency.setTargetAtTime(3500, now, 0.2);
+            bassNode.gain.setTargetAtTime(6, now, 0.2);
+        }
+        if(state.fx.nightcore) {
+            el.playbackRate = 1.25; el.preservesPitch = false;
+            bassNode.gain.setTargetAtTime(-3, now, 0.1);
+        }
+        if(state.fx.bass) {
+            const currentBass = state.fx.slowed ? 6 : 0;
+            bassNode.gain.setTargetAtTime(currentBass + 8, now, 0.2);
+        }
+        updateFxBadges();
+    }
+
+    function toggleEffect(type) {
+        if(type === 'boost') {
+             state.fx.boost = !state.fx.boost;
+        }
+        if(type === 'slowed') { state.fx.slowed = !state.fx.slowed; if(state.fx.slowed) state.fx.nightcore = false; }
+        if(type === 'nightcore') { state.fx.nightcore = !state.fx.nightcore; if(state.fx.nightcore) state.fx.slowed = false; }
+        if(type === '8d') state.fx.is8d = !state.fx.is8d;
+        if(type === 'bass') state.fx.bass = !state.fx.bass;
+
+        ['fx-slowed','fx-nightcore','fx-8d','fx-bass'].forEach(id => {
+            const isActive = state.fx[id.replace('fx-','').replace('8d','is8d')];
+            const el = document.getElementById(id);
+            if(isActive) el.classList.add('fx-btn-active'); else el.classList.remove('fx-btn-active');
+        });
+
+        const boostBtn = document.getElementById('fx-boost');
+        if(state.fx.boost) boostBtn.classList.add('fx-btn-active'); else boostBtn.classList.remove('fx-btn-active');
+
+        applyEffects();
+    }
+
+    function resetFX() {
+        state.fx = { slowed: false, nightcore: false, is8d: false, bass: false, karaoke: false, boost: false };
+        ['fx-slowed','fx-nightcore','fx-8d','fx-bass', 'fx-boost'].forEach(id => document.getElementById(id).classList.remove('fx-btn-active'));
+        applyEffects();
+    }
+
+    function updateFxBadges() {
+        const c = document.getElementById('activeFxBadges'); c.innerHTML = '';
+        const badges = [];
+        if(state.fx.boost) badges.push('200% VOL');
+        if(state.fx.slowed) badges.push('SLOWED');
+        if(state.fx.nightcore) badges.push('NIGHTCORE');
+        if(state.fx.bass) badges.push('BASS');
+        if(state.fx.is8d) badges.push('8D');
+        badges.forEach(text => c.innerHTML += `<span class="px-2 py-0.5 rounded-md bg-white/10 text-[9px] font-bold text-[var(--accent)] border border-white/5">${text}</span>`);
+        document.getElementById('fxDot').style.display = badges.length > 0 ? 'block' : 'none';
+    }
+
+   function setVideoBackground(input) {
+        if (input.files && input.files[0]) {
+            const file = input.files[0];
+            const videoUrl = URL.createObjectURL(file);
+            const vid = document.getElementById('bgVideo');
+
+            vid.src = videoUrl;
+            vid.style.display = 'block';
+            vid.play();
+
+            // Quitar imagen si había
+            document.body.style.backgroundImage = 'none';
+            document.documentElement.style.setProperty('--user-bg', 'none');
+
+            // Guardar
+            saveToDB('mainVideo', file);
+            localStorage.setItem('bgType', 'video');
+            localStorage.removeItem('userBg'); // Borrar ref de imagen
+
+            showToast("Video principal guardado");
+        }
+    }
+
+    // --- SORTING LOGIC ---
+    function openSortMenu() {
+        document.getElementById('modalSort').classList.add('open');
+        ['date','az','za','artist'].forEach(m => document.getElementById('sort-'+m).classList.remove('sort-active'));
+        document.getElementById('sort-'+state.sortMode).classList.add('sort-active');
+    }
+
+    function setSort(mode) {
+        state.sortMode = mode;
+        closeModals();
+        applySort();
+        renderList();
+        showToast("Ordenado: " + (mode === 'date' ? 'Recientes' : (mode === 'az' ? 'A-Z' : (mode === 'za' ? 'Z-A' : 'Artista'))));
+    }
+
+    function applySort() {
+        if (state.sortMode === 'date') {
+            const masterIdx = new Map(state.playlist.map((item, i) => [item.id, i]));
+            state.displayList.sort((a, b) => (masterIdx.get(a.id) || 0) - (masterIdx.get(b.id) || 0));
+        } else if (state.sortMode === 'az') {
+            state.displayList.sort((a, b) => a.title.localeCompare(b.title));
+        } else if (state.sortMode === 'za') {
+            state.displayList.sort((a, b) => b.title.localeCompare(a.title));
+        } else if (state.sortMode === 'artist') {
+            state.displayList.sort((a, b) => a.artist.localeCompare(b.artist));
+        }
+    }
+function openVault() {
+        closeModals(); // Cierra el perfil primero
+
+        // Limpiar input anterior
+        currentPinInput = "";
+        updatePinDots();
+
+        if (!state.vaultPin) {
+            // Si no hay PIN guardado, modo CREAR
+            document.getElementById('vaultPinTitle').innerText = "Crea un PIN Nuevo";
+            document.getElementById('vaultPinDesc').innerText = "Elige 4 dígitos para proteger tu música";
+        } else {
+            // Si hay PIN, modo ACCESO
+            document.getElementById('vaultPinTitle').innerText = "Bóveda Privada";
+            document.getElementById('vaultPinDesc').innerText = "Ingresa tu PIN de seguridad";
+        }
+
+        document.getElementById('modalVaultPin').classList.add('open');
+    }
+   function typePin(num) {
+        if (num === -1) {
+            currentPinInput = currentPinInput.slice(0, -1); // Borrar
+        } else if (currentPinInput.length < 4) {
+            currentPinInput += num; // Añadir número
+        }
+        updatePinDots();
+
+        // Si completó 4 dígitos, verificar
+        if (currentPinInput.length === 4) {
+            setTimeout(checkVaultPin, 200);
+        }
+    }
+
+    function updatePinDots() {
+        for (let i = 1; i <= 4; i++) {
+            const dot = document.getElementById(`pin${i}`);
+            if (i <= currentPinInput.length) dot.classList.add('filled');
+            else dot.classList.remove('filled');
+        }
+    }
+
+   // 3. Verificar o Guardar PIN
+    function checkVaultPin() {
+        if (!state.vaultPin) {
+            // ESTAMOS CREANDO UN PIN NUEVO
+            state.vaultPin = currentPinInput;
+            localStorage.setItem('vaultPin', state.vaultPin);
+            showToast("PIN Creado Exitosamente");
+            document.getElementById('modalVaultPin').classList.remove('open');
+            openVaultContent(); // Entrar
+        } else {
+            // ESTAMOS VERIFICANDO
+            if (currentPinInput === state.vaultPin) {
+                document.getElementById('modalVaultPin').classList.remove('open');
+                openVaultContent(); // Entrar
+            } else {
+                showToast("PIN Incorrecto");
+                currentPinInput = ""; // Resetear
+                updatePinDots();
+                // Efecto visual de error (opcional)
+                const dots = document.querySelector('.pin-dot');
+                if(dots) { dots.parentElement.classList.add('shake'); setTimeout(()=>dots.parentElement.classList.remove('shake'), 500); }
+            }
+        }
+    }
+    // 4. Mostrar Contenido de la Bóveda
+    function openVaultContent() {
+        const list = document.getElementById('vaultList');
+        list.innerHTML = '';
+
+        // Filtramos las canciones que ESTÁN en la lista de IDs de la bóveda
+        const vaultSongs = state.playlist.filter(t => state.vault.includes(t.id));
+
+        if (vaultSongs.length === 0) {
+            list.innerHTML = `
+                <div class="flex flex-col items-center justify-center py-10 opacity-50">
+                    <span class="icon icon-xl mb-2" data-icon="lock"></span>
+                    <p class="text-sm">Bóveda vacía</p>
+                </div>`;
+        } else {
+            vaultSongs.forEach(track => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center gap-3 p-3 bg-white/5 rounded-2xl border border-white/5 mb-2';
+                // Metadata customizada o default
+                const meta = track.customData || JSON.parse(localStorage.getItem('meta_' + track.id) || 'null');
+                const title = meta?.title || track.title;
+                const cover = meta?.cover || track.cover || DEFAULT_COVER;
+
+                div.innerHTML = `
+                    <div class="w-10 h-10 rounded-lg overflow-hidden bg-black/20 flex-shrink-0">
+                        <img src="${cover}" class="w-full h-full object-cover">
+                    </div>
+                    <div class="flex-grow min-w-0" onclick="playTrackById('${track.id}')">
+                        <p class="text-white text-sm font-bold truncate text-left">${title}</p>
+                        <p class="text-gray-500 text-xs truncate text-left">Privado</p>
+                    </div>
+                    <button onclick="removeFromVault('${track.id}')" class="text-red-400 p-3 bg-red-500/10 rounded-full"><span class="icon" data-icon="trash"></span></button>
+                `;
+                list.appendChild(div);
+            });
+            loadIcons();
+        }
+        document.getElementById('modalVault').classList.add('open');
+    }
+
+    function showVaultContent() {
+        const list = document.getElementById('vaultList');
+        list.innerHTML = '';
+
+        const vaultSongs = state.playlist.filter(t => state.vault.includes(t.id));
+
+        if (vaultSongs.length === 0) {
+            list.innerHTML = '<p class="text-center text-gray-500 py-10">La bóveda está vacía.</p>';
+        } else {
+            vaultSongs.forEach(track => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center gap-3 p-3 bg-white/5 rounded-2xl border border-white/5';
+                div.innerHTML = `
+                    <div class="w-10 h-10 rounded-lg overflow-hidden bg-black/20 flex-shrink-0">
+                        <img src="${track.cover || DEFAULT_COVER}" class="w-full h-full object-cover">
+                    </div>
+                    <div class="flex-grow min-w-0" onclick="playTrackById('${track.id}')">
+                        <p class="text-white text-sm font-bold truncate">${track.title}</p>
+                        <p class="text-gray-500 text-xs truncate">${track.artist}</p>
+                    </div>
+                    <button onclick="removeFromVault('${track.id}')" class="text-red-400 p-2"><span class="icon" data-icon="lock"></span></button>
+                `;
+                list.appendChild(div);
+            });
+            loadIcons();
+        }
+        document.getElementById('modalVault').classList.add('open');
+    }
+
+    function openVaultAddMenu() {
+        const list = document.getElementById('vaultAddList');
+        list.innerHTML = '';
+
+        // Show all songs NOT in vault
+        const publicSongs = state.playlist.filter(t => !state.vault.includes(t.id));
+
+        if (publicSongs.length === 0) {
+            list.innerHTML = '<p class="text-center text-gray-500 py-4">No hay música disponible para ocultar.</p>';
+        } else {
+            publicSongs.forEach(track => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center gap-3 p-3 bg-white/5 rounded-2xl border border-white/5 mb-2';
+                div.innerHTML = `
+                    <div class="w-10 h-10 rounded-lg overflow-hidden bg-black/20 flex-shrink-0">
+                        <img src="${track.cover || DEFAULT_COVER}" class="w-full h-full object-cover">
+                    </div>
+                    <div class="flex-grow min-w-0">
+                        <p class="text-white text-sm font-bold truncate">${track.title}</p>
+                        <p class="text-gray-500 text-xs truncate">${track.artist}</p>
+                    </div>
+                    <button onclick="addToVaultFromPicker('${track.id}')" class="bg-yellow-600/20 text-yellow-500 font-bold text-xs px-3 py-1.5 rounded-full border border-yellow-600/20">Ocultar</button>
+                `;
+                list.appendChild(div);
+            });
+        }
+        document.getElementById('modalVault').classList.remove('open'); // Hide vault main to show picker
+        document.getElementById('modalVaultAdd').classList.add('open');
+    }
+
+    function addToVaultFromPicker(id) {
+        if (!state.vault.includes(id)) {
+            state.vault.push(id);
+            localStorage.setItem('vault', JSON.stringify(state.vault));
+            showToast("Ocultada");
+            // Refresh list by removing the element or re-rendering
+            openVaultAddMenu();
+            renderList(); // Update main list in bg
+        }
+    }
+
+   // 5. Agregar a la Bóveda (Desde menú editar o lista)
+    function addToVault() {
+        if(!state.currentTrackId) return;
+        const id = state.currentTrackId;
+
+        if (!state.vault.includes(id)) {
+            state.vault.push(id);
+            localStorage.setItem('vault', JSON.stringify(state.vault));
+
+            showToast("Canción ocultada en Bóveda");
+            closeModals(); // Cerrar menú de edición
+            renderList(); // Actualizar lista principal (desaparecerá de ahí)
+        } else {
+            showToast("Ya está en la bóveda");
+        }
+    }
+
+    // 6. Sacar de la Bóveda
+    function removeFromVault(id) {
+        if(confirm("¿Restaurar a la lista pública?")) {
+            // Filtramos el ID para sacarlo del array
+            state.vault = state.vault.filter(vid => vid !== id);
+            localStorage.setItem('vault', JSON.stringify(state.vault));
+
+            showToast("Restaurada a lista principal");
+            openVaultContent(); // Recargar lista de bóveda
+            renderList(); // Recargar lista principal (reaparecerá ahí)
+        }
+    }
+    // --- LYRICS LOGIC ---
+    function toggleLyrics() {
+        const overlay = document.getElementById('lyricsOverlay');
+        const btn = document.getElementById('btnLyrics');
+
+        if (overlay.classList.contains('active')) {
+            overlay.classList.remove('active');
+            btn.classList.remove('btn-active');
+        } else {
+            updateLyricsUI();
+            overlay.classList.add('active');
+            btn.classList.add('btn-active');
+        }
+    }
+
+    function updateLyricsUI() {
+        if(!state.currentTrackId) return;
+        const id = state.currentTrackId;
+        const savedLyrics = localStorage.getItem('lyrics_' + id);
+        const textEl = document.getElementById('lyricsText');
+
+        if (savedLyrics) {
+            textEl.innerText = savedLyrics;
+        } else {
+            textEl.innerText = "No hay letra disponible.\nToca abajo para añadirla.";
+        }
+    }
+
+    function openEditLyrics() {
+        if(!state.currentTrackId) return showToast("Reproduce algo primero");
+        const id = state.currentTrackId;
+        const savedLyrics = localStorage.getItem('lyrics_' + id) || "";
+        document.getElementById('lyricsInput').value = savedLyrics;
+        document.getElementById('modalEditLyrics').classList.add('open');
+        document.getElementById('lyricsOverlay').classList.remove('active');
+    }
+
+    function saveLyrics() {
+        if(!state.currentTrackId) return;
+        const id = state.currentTrackId;
+        const text = document.getElementById('lyricsInput').value;
+        localStorage.setItem('lyrics_' + id, text);
+        showToast("Letra guardada");
+        closeModals();
+        toggleLyrics();
+    }
+
+
+    window.Core = {
+        importBase64: function(base64Data) {
+            try {
+                const jsonString = decodeURIComponent(escape(window.atob(base64Data)));
+                const songs = JSON.parse(jsonString);
+                if(songs && songs.length > 0) processSongs(songs);
+                else { document.getElementById('noResults').style.display = 'flex'; document.getElementById('scanState').style.display = 'none'; showToast("0 Canciones"); }
+            } catch(e) { showToast("Error Import"); }
+        },
+        backPress: function() {
+            if(document.querySelector('.modal-bg.open')) { closeModals(); return "true"; }
+            if(document.getElementById('driveMode').classList.contains('active')) { toggleDriveMode(); return "true"; }
+            if(document.getElementById('playerView').classList.contains('active')) { closePlayer(); return "true"; }
+            if(state.currentView === 'playlist_detail') { setTab('playlists'); return "true"; }
+            return "false";
+        }
+    };
+
+ window.remote = {
+        toggle: () => togglePlay(),
+        next: () => next(),
+        prev: () => prev(),
+        pauseUI: () => { if(state.playing) togglePlay(); },
+        // ESTA ES LA LÍNEA NUEVA OBLIGATORIA:
+        seek: (seconds) => {
+             const el = activePlayer === 'A' ? playerA.el : playerB.el;
+             el.currentTime = seconds;
+        }
+    };
+
+
+    function manualForceScan() {
+        const statusTop = document.getElementById('statusText');
+        statusTop.innerText = "CONECTANDO...";
+        if(typeof window.Android !== 'undefined' && window.Android.requestPerms) {
+            window.Android.requestPerms();
+            statusTop.innerText = "ONLINE";
+            document.getElementById('connectionDot').className = "w-1.5 h-1.5 rounded-full bg-green-500 shadow-[0_0_5px_#22c55e]";
+        } else {
+            statusTop.innerText = "ERROR APK";
+        }
+    }
+
+    function processSongs(rawList) {
+        state.playlist = rawList.map((s, i) => {
+            const stableId = 't_' + (s.url ? s.url.replace(/[^a-zA-Z0-9]/g, '') : (s.title + s.artist).replace(/[^a-zA-Z0-9]/g, ''));
+
+            return {
+                id: stableId,
+                title: s.title || "Desconocido",
+                artist: s.artist || "Desconocido",
+                url: s.url,
+                cover: s.cover || null,
+                duration: s.duration || 0,
+                genre: s.genre || "Desconocido"
+            };
+        });
+        state.queue = [...state.playlist];
+        if(state.currentView === 'all') {
+            state.displayList = [...state.playlist];
+            if(state.sortMode !== 'date') applySort();
+        }
+        state.currentContextList = [...state.displayList];
+
+        document.getElementById('profileStatsTotal').innerText = state.playlist.length;
+        document.getElementById('scanState').style.display = 'none';
+        document.getElementById('miniPlayer').style.transform = 'translateY(0)';
+
+        if(state.currentView === 'all') renderList();
+    }
+
+    // --- SORTING & FILTERING ---
+    // Modified to filter out VAULT items
+    function runSearch() {
+        const q = document.getElementById('searchBox').value.toLowerCase().trim();
+        if(state.currentView === 'playlists') return;
+
+        // Filter vault items here as well
+        let source = state.currentContextList.filter(s => !state.vault.includes(s.id));
+
+        state.displayList = q ? source.filter(s => s.title.toLowerCase().includes(q) || s.artist.toLowerCase().includes(q)) : source;
+        applySort();
+        renderList();
+    }
+
+function renderList() {
+        const container = document.getElementById('songContainer');
+        let playlistCont = document.getElementById('playlistContainer');
+        const noResults = document.getElementById('noResults');
+
+        // Crear contenedor de playlists si no existe
+        if (!playlistCont) {
+             playlistCont = document.createElement('div'); playlistCont.id = 'playlistContainer';
+             playlistCont.className = 'hidden flex-col gap-2';
+             if(noResults) container.insertBefore(playlistCont, noResults.nextSibling);
+             else container.appendChild(playlistCont);
+        }
+
+        // Limpiar lo que había antes
+        container.querySelectorAll('.song-row').forEach(e => e.remove());
+        container.querySelectorAll('.playlist-header').forEach(e => e.remove());
+
+        // Si estamos viendo Playlists, mostramos eso y salimos
+        if (state.currentView === 'playlists') {
+            if(noResults) noResults.style.display = 'none';
+            if(playlistCont) playlistCont.style.display = 'flex';
+            renderPlaylists();
+            return;
+        } else {
+            if(playlistCont) playlistCont.style.display = 'none';
+        }
+
+        const fragment = document.createDocumentFragment();
+
+        // Filtramos para no mostrar las ocultas (Bóveda)
+        const visibleSongs = state.displayList.filter(track => !state.vault.includes(track.id));
+
+        visibleSongs.forEach(track => {
+            const isPlaying = state.currentTrackId === track.id;
+
+            // --- AQUÍ LEEMOS LA IMAGEN NUEVA ---
+            // Revisamos si tiene datos personalizados (customData) o guardados en localStorage
+            const customMeta = track.customData || JSON.parse(localStorage.getItem('meta_' + track.id) || 'null');
+
+            // Decidimos qué imagen mostrar: La personalizada > La original > La por defecto
+            const displayCover = customMeta?.cover || track.cover || DEFAULT_COVER;
+            const displayTitle = customMeta?.title || track.title;
+            const displayArtist = customMeta?.artist || track.artist;
+
+            const div = document.createElement('div');
+            div.className = `song-row ${isPlaying ? 'playing' : ''}`;
+            div.onclick = () => playTrackById(track.id);
+
+            div.innerHTML = `
+                <div class="w-12 h-12 rounded-xl bg-white/5 center overflow-hidden flex-shrink-0 relative">
+                    <img src="${displayCover}" class="w-full h-full object-cover transition-transform duration-700" loading="lazy" onerror="this.src='${DEFAULT_COVER}'">
+                    ${isPlaying && state.playing ? '<div class="absolute inset-0 bg-black/40 center"><div class="w-2 h-2 rounded-full bg-[var(--accent)] animate-ping"></div></div>' : ''}
+                </div>
+                <div class="flex-grow min-w-0">
+                    <div class="title text-[14px] font-medium truncate leading-snug text-white/90">${displayTitle}</div>
+                    <div class="text-[12px] text-gray-500 truncate font-light">${displayArtist}</div>
+                </div>
+                ${state.favs.includes(track.id) ? '<span class="icon text-[var(--accent)] icon-sm" data-icon="heart"></span>' : ''}
+            `;
+            fragment.appendChild(div);
+        });
+        container.appendChild(fragment);
+        if(noResults) noResults.style.display = visibleSongs.length ? 'none' : 'flex';
+        loadIcons();
+    }
+
+    function renderPlaylists() {
+        const list = document.getElementById('playlistsList');
+        if(!list) return;
+        list.innerHTML = '';
+        state.playlists.forEach(pl => {
+            const div = document.createElement('div');
+            div.className = 'w-full p-3 bg-white/5 rounded-2xl border border-white/5 flex items-center gap-3 relative overflow-hidden group active:scale-98 transition-transform';
+
+            let iconHtml = '';
+            let bgStyle = 'bg-[var(--accent)]/10';
+            let iconColor = 'text-[var(--accent)]';
+
+            if(pl.cover) {
+                 iconHtml = `<img src="${pl.cover}" class="w-full h-full object-cover">`;
+            } else if (pl.color) {
+                 bgStyle = `style="background-color: ${pl.color}40"`;
+                 iconColor = `style="color: ${pl.color}"`;
+                 iconHtml = `<span class="icon icon-lg" data-icon="folder" ${iconColor}></span>`;
+            } else {
+                 iconHtml = `<span class="icon icon-lg" data-icon="folder"></span>`;
+            }
+
+            div.innerHTML = `
+                <div id="pl-img-${pl.id}" class="w-14 h-14 rounded-xl ${bgStyle} flex items-center justify-center flex-shrink-0 overflow-hidden text-[var(--accent)] border border-white/5">
+                    ${iconHtml}
+                </div>
+                <div class="flex-grow min-w-0 z-10" onclick="openPlaylistDetail('${pl.id}')">
+                    <div class="text-[14px] font-bold text-white truncate">${pl.name}</div>
+                    <div class="text-[11px] text-gray-500">${pl.tracks.length} canciones</div>
+                </div>
+                <div class="flex gap-1 z-10">
+                    <button onclick="openEditPlaylist('${pl.id}')" class="p-2.5 rounded-full bg-white/5 text-gray-300 hover:text-white hover:bg-white/10"><span class="icon" data-icon="gear"></span></button>
+                    <button onclick="sharePlaylistBT('${pl.id}')" class="p-2.5 rounded-full bg-white/5 text-gray-300 hover:text-white hover:bg-white/10"><span class="icon" data-icon="bluetooth"></span></button>
+                    <button onclick="deletePlaylist('${pl.id}')" class="p-2.5 rounded-full bg-white/5 text-red-400 opacity-80 hover:opacity-100 hover:bg-white/10"><span class="icon" data-icon="trash"></span></button>
+                </div>
+            `;
+            list.appendChild(div);
+        });
+        loadIcons();
+    }
+
+    function resizeImage(file, maxWidth, callback) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            const img = new Image();
+            img.onload = function() {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                const scale = maxWidth / img.width;
+                canvas.width = maxWidth;
+                canvas.height = img.height * scale;
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                callback(canvas.toDataURL('image/jpeg', 0.7));
+            };
+            img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    function previewPlCover(input) {
+         if (input.files && input.files[0]) {
+            resizeImage(input.files[0], 300, function(resizedDataUrl) {
+                tempPlCover = resizedDataUrl;
+                tempPlColor = null;
+                const imgPrev = document.getElementById('editPlCoverPreview');
+                const colPrev = document.getElementById('editPlColorPreview');
+                imgPrev.src = tempPlCover;
+                imgPrev.classList.remove('hidden');
+                colPrev.classList.add('hidden');
+            });
+        }
+    }
+
+    function savePlaylistMetadata() {
+        const id = document.getElementById('editPlId').value;
+        const pl = state.playlists.find(p => p.id === id);
+        if(pl) {
+            pl.cover = tempPlCover;
+            pl.color = tempPlColor;
+            localStorage.setItem('playlists', JSON.stringify(state.playlists));
+
+            const imgContainer = document.getElementById(`pl-img-${id}`);
+            if(imgContainer) {
+                if(pl.cover) {
+                    imgContainer.innerHTML = `<img src="${pl.cover}" class="w-full h-full object-cover">`;
+                    imgContainer.style = "";
+                    imgContainer.className = "w-14 h-14 rounded-xl bg-white/5 flex items-center justify-center flex-shrink-0 overflow-hidden text-[var(--accent)] border border-white/5";
+                } else if(pl.color) {
+                    imgContainer.innerHTML = `<span class="icon icon-lg" data-icon="folder" style="color: ${pl.color}"></span>`;
+                    imgContainer.style.backgroundColor = pl.color + '40';
+                }
+                loadIcons();
+            }
+
+            closeModals();
+            showToast("Guardado");
+        }
+    }
+
+    function addToPlaylist(plId) {
+        const pl = state.playlists.find(p => p.id === plId);
+        if(pl && state.currentTrackId) {
+            if(!pl.tracks.includes(state.currentTrackId)) {
+                pl.tracks.push(state.currentTrackId);
+                localStorage.setItem('playlists', JSON.stringify(state.playlists));
+                showToast("Agregada");
+            }
+            closeModals();
+        }
+    }
+
+    function startRecapTracking() {
+        if(trackingInterval) clearInterval(trackingInterval);
+        trackingInterval = setInterval(() => {
+            if(state.playing) {
+                state.stats.totalSeconds = (state.stats.totalSeconds || 0) + 1;
+                if(state.stats.totalSeconds % 5 === 0) localStorage.setItem('stats', JSON.stringify(state.stats));
+            }
+        }, 1000);
+    }
+    function stopRecapTracking() {
+        if(trackingInterval) { clearInterval(trackingInterval); trackingInterval = null; localStorage.setItem('stats', JSON.stringify(state.stats)); }
+    }
+
+    async function playTrackById(id) {
+        stopRecapTracking();
+        await initAudio();
+        if(audioCtx.state === 'suspended') audioCtx.resume();
+        const track = state.playlist.find(t => t.id === id);
+        if(!track) return;
+
+        try {
+            state.stats.played++;
+            const a = track.artist || "Desconocido";
+            const g = track.genre || "Desconocido";
+            state.stats.artists[a] = (state.stats.artists[a] || 0) + 1;
+            state.stats.genres[g] = (state.stats.genres[g] || 0) + 1;
+            if (!state.stats.history) state.stats.history = [];
+            state.stats.history.unshift({ id: id, title: track.title, artist: track.artist, cover: track.cover, date: Date.now() });
+            if (state.stats.history.length > 50) state.stats.history.pop();
+            localStorage.setItem('stats', JSON.stringify(state.stats));
+        } catch(e) {}
+
+        state.currentTrackId = id;
+        if(!state.shuffle) state.queue = [...state.displayList];
+        isCrossfading = false;
+        const current = activePlayer === 'A' ? playerA : playerB;
+        playerA.el.pause(); playerB.el.pause();
+        current.el.src = track.url;
+        current.gain.gain.cancelScheduledValues(audioCtx.currentTime);
+        current.gain.gain.setValueAtTime(1, audioCtx.currentTime);
+        updateUI(track); applyEffects();
+        current.el.play().then(() => {
+            state.playing = true; startRecapTracking();
+            updatePlayIcons(); renderList(); notifyAndroid(track, true);
+            document.getElementById('coverContainerAnim').classList.add('playing-anim');
+            drawVisualizer(); // Iniciar dibujo
+        }).catch(e => console.error(e));
+    }
+
+    function next(isAutoCrossfade = false) {
+        const idx = state.queue.findIndex(t => t.id === state.currentTrackId);
+        const nextIdx = (idx + 1) % state.queue.length;
+        const nextTrack = state.queue[nextIdx];
+        if(!nextTrack) return;
+        if(isAutoCrossfade) {
+            const fadingOut = activePlayer === 'A' ? playerA : playerB;
+            const fadingIn = activePlayer === 'A' ? playerB : playerA;
+            activePlayer = activePlayer === 'A' ? 'B' : 'A';
+            state.currentTrackId = nextTrack.id;
+            document.getElementById('progress').value = 0;
+            document.getElementById('currTime').innerText = "0:00";
+            document.getElementById('totTime').innerText = fmt(nextTrack.duration);
+            fadingIn.el.src = nextTrack.url; fadingIn.el.load();
+            updateUI(nextTrack); renderList(); notifyAndroid(nextTrack, true);
+            fadingIn.el.play().then(() => {
+                startRecapTracking();
+                drawVisualizer(); // Visualizer
+                const now = audioCtx.currentTime;
+                fadingIn.gain.gain.cancelScheduledValues(now); fadingIn.gain.gain.setValueAtTime(0, now); fadingIn.gain.gain.linearRampToValueAtTime(1, now + 4);
+                fadingOut.gain.gain.cancelScheduledValues(now); fadingOut.gain.gain.setValueAtTime(1, now); fadingOut.gain.gain.linearRampToValueAtTime(0, now + 4);
+                setTimeout(() => { if(isCrossfading) { fadingOut.el.pause(); isCrossfading = false; } }, 4500);
+            });
+        } else { playTrackById(nextTrack.id); }
+    }
+
+    function prev() {
+        const idx = state.queue.findIndex(t => t.id === state.currentTrackId);
+        const prevIdx = (idx - 1 + state.queue.length) % state.queue.length;
+        playTrackById(state.queue[prevIdx].id);
+    }
+
+   function updateUI(track) {
+        // 1. Obtener datos (Respetando ediciones personalizadas)
+        const customMeta = JSON.parse(localStorage.getItem('meta_'+track.id) || 'null');
+        const displayTitle = customMeta?.title || track.title;
+        const displayArtist = customMeta?.artist || track.artist;
+
+        // 2. Definir la imagen (Prioridad: Custom > Original > Default)
+        const savedCover = customMeta?.cover || track.cover || DEFAULT_COVER;
+
+        // 3. Función auxiliar para actualizar imágenes de forma segura
+        const updateImg = (elementId) => {
+            const el = document.getElementById(elementId);
+            if(el) {
+                el.src = savedCover;
+                // Si la imagen falla, poner la default automáticamente
+                el.onerror = function() { this.src = DEFAULT_COVER; };
+            }
+        };
+
+        // --- ACTUALIZACIÓN VISUAL ---
+
+        // A. Player Grande
+        updateImg('fullCover');
+
+        // B. Mini Player (La barra pequeña visible en todos los apartados)
+        updateImg('miniCover');
+
+        // C. Fondo de Pantalla Dinámico (Opcional: Pone la portada de fondo en toda la app)
+        // Solo lo cambia si NO has puesto un video o una imagen fija manualmente
+        const bgType = localStorage.getItem('bgType');
+        if (bgType !== 'video' && bgType !== 'image') {
+            document.body.style.backgroundImage = `url('${savedCover}')`;
+        }
+
+        // 4. Actualizar Textos (Títulos y Artistas)
+        ['fullTitle','miniTitle','driveTitle'].forEach(id => {
+            const el = document.getElementById(id);
+            if(el) el.innerText = displayTitle;
+        });
+
+        ['fullArtist','miniArtist','driveArtist'].forEach(id => {
+            const el = document.getElementById(id);
+            if(el) el.innerText = displayArtist;
+        });
+
+        // 5. Actualizar estado de iconos y letra
+        updateFavIcon();
+        loadIcons();
+        updateLyricsUI();
+    }
+
+    function togglePlay() {
+        const current = activePlayer === 'A' ? playerA.el : playerB.el;
+        if(current.paused) {
+            current.play();
+            state.playing = true;
+            startRecapTracking();
+            drawVisualizer(); // Reanudar visualizer
+            document.getElementById('coverContainerAnim').classList.add('playing-anim');
+        }
+        else {
+            current.pause();
+            state.playing = false;
+            stopRecapTracking();
+            document.getElementById('coverContainerAnim').classList.remove('playing-anim');
+        }
+        updatePlayIcons(); renderList();
+        const t = state.playlist.find(x => x.id === state.currentTrackId);
+        if(t) notifyAndroid(t, state.playing);
+    }
+
+    function updatePlayIcons() {
+        const icon = state.playing ? 'pause' : 'play';
+        document.getElementById('miniIcon').setAttribute('data-icon', icon);
+        document.getElementById('mainIcon').setAttribute('data-icon', icon);
+        document.getElementById('drivePlayIcon').setAttribute('data-icon', icon);
+        loadIcons();
+    }
+
+    function toggleFav() {
+        if(!state.currentTrackId) return;
+        const id = state.currentTrackId;
+        state.favs.includes(id) ? state.favs=state.favs.filter(x=>x!==id) : state.favs.push(id);
+        localStorage.setItem('favs', JSON.stringify(state.favs));
+        updateFavIcon(); renderList();
+    }
+    function updateFavIcon() {
+        const isFav = state.favs.includes(state.currentTrackId);
+        const el = document.getElementById('favIcon');
+        el.className = isFav ? "icon text-[var(--accent)]" : "icon text-white";
+    }
+
+    function toggleShuffle() {
+        state.shuffle = !state.shuffle;
+        document.getElementById('btnShuffle').className = state.shuffle ? "btn-icon btn-active" : "btn-icon";
+        if(state.shuffle) state.queue = [...state.playlist].sort(() => Math.random() - 0.5); else state.queue = [...state.displayList];
+    }
+    function toggleRepeat() { document.getElementById('btnRepeat').classList.toggle('btn-active'); }
+
+    function sharePlaylistBT(id) {
+        event.stopPropagation();
+        const pl = state.playlists.find(p => p.id === id);
+        if(pl) {
+            const payload = JSON.stringify({ type: 'playlist_share', content: pl });
+            if(window.Android && window.Android.sharePlaylistBT) window.Android.sharePlaylistBT(payload);
+            else showToast("Bluetooth no disponible");
+        }
+    }
+
+    window.recibirPlaylistBluetooth = function(jsonString) {
+        try {
+            const data = JSON.parse(jsonString);
+            if(data.type === 'playlist_share' && data.content) {
+                const newPl = data.content;
+                newPl.id = 'pl_share_' + Date.now();
+                newPl.name = newPl.name + " (Compartida)";
+                state.playlists.push(newPl);
+                localStorage.setItem('playlists', JSON.stringify(state.playlists));
+                showToast("Playlist recibida: " + newPl.name);
+                if(state.currentView === 'playlists') renderList();
+            }
+        } catch(e) { showToast("Error al recibir"); }
+    };
+
+    function toggleAudioOutput() {
+        state.outputSpeaker = !state.outputSpeaker;
+        const txt = document.getElementById('audioOutText');
+        txt.innerText = state.outputSpeaker ? "Bocina Activa" : "Automático";
+        txt.style.color = state.outputSpeaker ? "var(--accent)" : "#888";
+        if(window.Android && window.Android.switchOutput) window.Android.switchOutput(state.outputSpeaker);
+    }
+
+   function setTab(m) {
+        state.currentView = m;
+
+        // 1. Resetear colores de botones
+        ['all','fav','playlists','recent'].forEach(t => {
+            const btn = document.getElementById('tab-'+t);
+            if(btn) btn.className = "px-6 py-2.5 rounded-full bg-black/40 border border-white/10 text-gray-400 font-semibold text-xs active:bg-white/5 transition-all whitespace-nowrap backdrop-blur-md";
+        });
+
+        // 2. Iluminar el botón actual
+        const activeBtn = document.getElementById('tab-'+m);
+        if(activeBtn) activeBtn.className = "px-6 py-2.5 rounded-full bg-[var(--accent)] text-white font-semibold text-xs transition-all shadow-lg shadow-purple-900/20 whitespace-nowrap";
+
+        // 3. Filtrar la lista según qué botón tocaste
+        if (m === 'all') {
+            state.displayList = [...state.playlist];
+        }
+        else if (m === 'fav') {
+            state.displayList = state.playlist.filter(t => state.favs.includes(t.id));
+        }
+        else if (m === 'recent') {
+            // LÓGICA DE RECIENTES:
+            // Obtenemos el historial guardado
+            const historyIds = state.stats.history || [];
+            // Quitamos duplicados (dejamos solo la vez más reciente que la escuchaste)
+            const uniqueIds = [...new Set(historyIds.map(h => h.id))];
+
+            // Creamos la lista buscando las canciones por su ID
+            state.displayList = uniqueIds
+                .map(id => state.playlist.find(t => t.id === id))
+                .filter(t => t !== undefined); // Evitamos errores si borraste una canción
+        }
+
+        // Actualizamos el contexto para el buscador y ordenamos (menos en recientes)
+        state.currentContextList = [...state.displayList];
+        if(m !== 'recent') applySort();
+
+        // Dibujamos la lista en pantalla
+        renderList();
+    }
+
+    function openCreatePlaylist() { document.getElementById('modalNewPlaylist').classList.add('open'); document.getElementById('newPlaylistName').focus(); }
+    function createPlaylist() {
+        const name = document.getElementById('newPlaylistName').value.trim();
+        if(!name) return showToast("Escribe un nombre");
+        state.playlists.push({ id: 'pl_' + Date.now(), name: name, tracks: [], cover: null, color: null });
+        localStorage.setItem('playlists', JSON.stringify(state.playlists));
+        document.getElementById('newPlaylistName').value = "";
+        closeModals();
+        if(state.currentView === 'playlists') renderList();
+        showToast("Playlist creada");
+    }
+    function deletePlaylist(id) {
+        if(!confirm("¿Eliminar?")) return;
+        state.playlists = state.playlists.filter(p => p.id !== id);
+        localStorage.setItem('playlists', JSON.stringify(state.playlists));
+        renderList();
+    }
+    function exportPlaylist(id) { const pl = state.playlists.find(p => p.id === id); if(pl) { navigator.clipboard.writeText(JSON.stringify([pl])).then(() => showToast("Copiado")); } }
+    function openAddToPlaylistModal() {
+        if(!state.currentTrackId) return showToast("Reproduce primero");
+        const modal = document.getElementById('modalAddTo');
+        const list = document.getElementById('addToPlaylistList');
+        list.innerHTML = '';
+        if (state.playlists.length === 0) {
+            list.innerHTML = `<div class="flex flex-col items-center justify-center py-6 text-gray-500"><p class="text-xs mb-4">No tienes playlists</p><button onclick="closeModals(); openCreatePlaylist()" class="px-6 py-3 bg-[var(--accent)] text-black rounded-full font-bold text-xs">CREAR AHORA</button></div>`;
+        } else {
+            state.playlists.forEach(pl => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left p-4 bg-white/5 text-white rounded-2xl border border-white/5 font-bold flex justify-between active:scale-98 transition-transform";
+                btn.innerHTML = `<span>${pl.name}</span><span class="text-xs text-gray-500">${pl.tracks.length}</span>`;
+                btn.onclick = () => addToPlaylist(pl.id);
+                list.appendChild(btn);
+            });
+        }
+        modal.classList.add('open');
+    }
+    function openPlaylistDetail(plId) {
+        const pl = state.playlists.find(p => p.id === plId);
+        if(!pl) return;
+        state.currentView = 'playlist_detail';
+        state.displayList = state.playlist.filter(t => pl.tracks.includes(t.id));
+        state.currentContextList = [...state.displayList];
+
+        applySort();
+        renderList();
+    }
+    function removeFromPlaylist(plId, trackId) {
+        if(!confirm("¿Quitar?")) return;
+        const pl = state.playlists.find(p => p.id === plId);
+        if(pl) { pl.tracks = pl.tracks.filter(id => id !== trackId); localStorage.setItem('playlists', JSON.stringify(state.playlists)); openPlaylistDetail(plId); }
+    }
+    function openEditPlaylist(id) {
+        event.stopPropagation();
+        const pl = state.playlists.find(p => p.id === id);
+        if(!pl) return;
+        document.getElementById('editPlId').value = id;
+        tempPlCover = pl.cover; tempPlColor = pl.color;
+        const imgPrev = document.getElementById('editPlCoverPreview');
+        const colPrev = document.getElementById('editPlColorPreview');
+        if(pl.cover) { imgPrev.src = pl.cover; imgPrev.classList.remove('hidden'); colPrev.classList.add('hidden'); }
+        else if (pl.color) { imgPrev.classList.add('hidden'); colPrev.classList.remove('hidden'); colPrev.style.backgroundColor = pl.color; }
+        else { imgPrev.src = DEFAULT_COVER; imgPrev.classList.remove('hidden'); colPrev.classList.add('hidden'); }
+        document.getElementById('modalEditPlaylist').classList.add('open'); loadIcons();
+    }
+    function setPlColorEdit(color) {
+        tempPlColor = color; tempPlCover = null;
+        const imgPrev = document.getElementById('editPlCoverPreview');
+        const colPrev = document.getElementById('editPlColorPreview');
+        if(color) { imgPrev.classList.add('hidden'); colPrev.classList.remove('hidden'); colPrev.style.backgroundColor = color; }
+        else { imgPrev.src = DEFAULT_COVER; imgPrev.classList.remove('hidden'); colPrev.classList.add('hidden'); }
+    }
+    function openProfile() { document.getElementById('modalProfile').classList.add('open'); loadIcons(); }
+    // 1. FONDO PRINCIPAL (IMAGEN) - Con guardado optimizado
+    function setCustomBackground(input) {
+        if (input.files && input.files[0]) {
+            // Redimensionamos a 800px para que quepa en memoria
+            resizeImage(input.files[0], 800, function(resizedDataUrl) {
+                document.documentElement.style.setProperty('--user-bg', `url('${resizedDataUrl}')`);
+                document.body.style.backgroundImage = `url('${resizedDataUrl}')`;
+
+                // Limpiar video si había uno
+                document.getElementById('bgVideo').style.display = 'none';
+                deleteFromDB('mainVideo');
+
+                // Guardar imagen
+                try {
+                    localStorage.setItem('userBg', resizedDataUrl);
+                    localStorage.setItem('bgType', 'image');
+                    showToast("Imagen guardada");
+                } catch(e) { showToast("Imagen muy grande"); }
+            });
+        }
+    }
+
+    // 2. FONDO PRINCIPAL (VIDEO) - Con guardado en DB
+    function setVideoBackground(input) {
+        if (input.files && input.files[0]) {
+            const file = input.files[0];
+            const videoUrl = URL.createObjectURL(file);
+            const vid = document.getElementById('bgVideo');
+
+            vid.src = videoUrl;
+            vid.style.display = 'block';
+            vid.play();
+
+            // Quitar imagen si había
+            document.body.style.backgroundImage = 'none';
+            document.documentElement.style.setProperty('--user-bg', 'none');
+
+            // Guardar
+            saveToDB('mainVideo', file);
+            localStorage.setItem('bgType', 'video');
+            localStorage.removeItem('userBg'); // Borrar ref de imagen
+
+            showToast("Video principal guardado");
+        }
+    }
+
+    // 3. FONDO DEL REPRODUCTOR (VIDEO) - Con guardado en DB
+function setPlayerVideo(input) {
+        if (input.files && input.files[0]) {
+            const file = input.files[0];
+            const videoUrl = URL.createObjectURL(file);
+
+            const player = document.getElementById('playerView');
+            const localVid = document.getElementById('playerLocalVideo');
+            const overlay = document.getElementById('playerOverlay');
+
+            // 1. Mostrar video
+            localVid.src = videoUrl;
+            localVid.classList.remove('hidden');
+            overlay.classList.remove('hidden');
+
+            // 2. Transparencia
+            player.style.background = 'transparent';
+            player.style.backgroundColor = 'rgba(0,0,0,0.3)'; // Un poco oscuro para ver botones
+            player.style.backdropFilter = 'blur(4px)';
+
+            // 3. GUARDAR EN BASE DE DATOS (IndexedDB)
+            saveToDB('playerVideo', file);
+            localStorage.setItem('playerBgType', 'video');
+
+            showToast("Video de reproductor guardado");
+            closeModals();
+        }
+    }
+    function openEditMetadata() {
+        if(!state.currentTrackId) return showToast("Reproduce algo primero");
+        const track = state.playlist.find(t => t.id === state.currentTrackId);
+        if(!track) return;
+        const custom = JSON.parse(localStorage.getItem('meta_'+track.id) || 'null');
+        tempEditCover = custom?.cover || track.cover || DEFAULT_COVER;
+        document.getElementById('editTitle').value = custom?.title || track.title;
+        document.getElementById('editArtist').value = custom?.artist || track.artist;
+        document.getElementById('editGenre').value = custom?.genre || track.genre || "";
+        document.getElementById('editCoverPreview').src = tempEditCover;
+        document.getElementById('modalEdit').classList.add('open');
+    }
+    function previewEditCover(input) { if (input.files && input.files[0]) { var reader = new FileReader(); reader.onload = function(e) { tempEditCover = e.target.result; document.getElementById('editCoverPreview').src = tempEditCover; }; reader.readAsDataURL(input.files[0]); } }
+    function saveMetadata() {
+        if(!state.currentTrackId) return;
+        const id = state.currentTrackId;
+
+        // 1. Recoger datos del formulario
+        const meta = {
+            title: document.getElementById('editTitle').value,
+            artist: document.getElementById('editArtist').value,
+            genre: document.getElementById('editGenre').value,
+            cover: tempEditCover // La imagen nueva que subiste
+        };
+
+        // 2. Guardar en memoria del navegador
+        localStorage.setItem('meta_' + id, JSON.stringify(meta));
+
+        // 3. ACTUALIZAR AL INSTANTE (El truco)
+        const track = state.playlist.find(t => t.id === id);
+        if(track) {
+            // Le inyectamos los datos nuevos directamente a la canción en vivo
+            track.customData = meta;
+
+            // Actualizamos el reproductor grande y el mini
+            updateUI(track);
+
+            // Y volvemos a dibujar la lista para que se vea la foto nueva ahí también
+            renderList();
+        }
+
+        showToast("Cambios guardados");
+        closeModals();
+    }
+    function openRecap() {
+        document.getElementById('modalRecap').classList.add('open');
+        const s = state.stats;
+        let topArtist = "--", maxA = 0; for(let a in s.artists) if(s.artists[a] > maxA) { maxA = s.artists[a]; topArtist = a; }
+        let topGenre = "--", maxG = 0; for(let g in s.genres) if(s.genres[g] > maxG) { maxG = s.genres[g]; topGenre = g; }
+        document.getElementById('recapArtist').innerText = topArtist; document.getElementById('recapGenre').innerText = topGenre; document.getElementById('recapCount').innerText = s.played;
+        const totalMinutes = Math.floor((s.totalSeconds || 0) / 60); document.getElementById('recapMinutes').innerText = totalMinutes;
+        const historyList = s.history || []; const listContainer = document.getElementById('recapSongList'); listContainer.innerHTML = '';
+        if(historyList.length === 0) listContainer.innerHTML = '<p class="text-gray-500 text-xs text-center py-4">Escucha algo para generar historial.</p>';
+        else {
+            historyList.slice(0, 15).forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = "flex items-center gap-4 p-3 rounded-2xl bg-[#111] border border-[#222]";
+                const date = new Date(item.date); const dateStr = `${date.getDate()}/${date.getMonth()+1}`;
+                div.innerHTML = `<img src="${item.cover || DEFAULT_COVER}" class="w-10 h-10 rounded-lg object-cover opacity-80"><div class="flex-grow min-w-0"><div class="text-xs font-bold text-white truncate">${item.title}</div><div class="text-[10px] text-gray-500 truncate">${item.artist}</div></div><div class="text-[9px] font-bold text-gray-600 bg-[#181818] px-2 py-1 rounded-md">${dateStr}</div>`;
+                listContainer.appendChild(div);
+            });
+        }
+        loadIcons();
+    }
+    function setThemeColor(color) {
+        document.documentElement.style.setProperty('--accent', color);
+        const r = parseInt(color.slice(1,3), 16), g = parseInt(color.slice(3,5), 16), b = parseInt(color.slice(5,7), 16);
+        document.documentElement.style.setProperty('--accent-glow', `rgba(${r}, ${g}, ${b}, 0.25)`);
+        localStorage.setItem('themeColor', color);
+    }
+    function setFont(fontName) { document.documentElement.style.setProperty('--font-main', fontName + ', sans-serif'); }
+    function requestPerms() { if(window.Android) window.Android.requestPerms(); }
+    function notifyAndroid(t, p) { if(window.Android) window.Android.updateNotif(t.title, t.artist, p, (activePlayer==='A'?playerA.el.duration:playerB.el.duration)*1000, (activePlayer==='A'?playerA.el.currentTime:playerB.el.currentTime)*1000); }
+    function showToast(m) { if(window.Android) window.Android.toast(m); else console.log(m); }
+    function convertVideo() { if(window.Android && window.Android.pickAndConvertVideo) { window.Android.pickAndConvertVideo(); } else { showToast("Función solo en app"); } }
+    document.getElementById('progress').oninput = e => { const el = activePlayer === 'A' ? playerA.el : playerB.el; el.currentTime = (e.target.value/100)*el.duration; };
+    function fmt(s) { const m=Math.floor(s/60), sc=Math.floor(s%60); return `${m}:${sc<10?'0'+sc:sc}`; }
+    function openPlayer() { document.getElementById('playerView').classList.add('active'); loadIcons(); }
+    function closePlayer() { document.getElementById('playerView').classList.remove('active'); }
+    function openMenuMain() { document.getElementById('modalProfile').classList.add('open'); loadIcons(); }
+    function openFx() { document.getElementById('modalFx').classList.add('open'); loadIcons(); }
+    function closeModals() { document.querySelectorAll('.modal-bg').forEach(m => m.classList.remove('open')); document.getElementById('modalNewPlaylist').classList.remove('keyboard-active'); }
+    function toggleDriveMode() { document.getElementById('driveMode').classList.toggle('active'); loadIcons(); }
+    function openTrackMenu() { openMenuMain(); }
+    function enableSwipeToClose() {
+        const sheets = document.querySelectorAll('.sheet');
+        sheets.forEach(sheet => {
+            let startY = 0; let currentY = 0; let isDragging = false;
+            sheet.addEventListener('touchstart', (e) => { if (sheet.scrollTop === 0) { startY = e.touches[0].clientY; isDragging = true; sheet.classList.add('dragging'); } else { isDragging = false; } }, {passive: true});
+            sheet.addEventListener('touchmove', (e) => { if (!isDragging) return; const touchY = e.touches[0].clientY; const deltaY = touchY - startY; if (deltaY > 0) { if(e.cancelable && deltaY < 10) e.preventDefault(); currentY = deltaY; sheet.style.transform = `translateY(${currentY}px)`; } }, {passive: false});
+            sheet.addEventListener('touchend', () => { if (!isDragging) return; isDragging = false; sheet.classList.remove('dragging'); if (currentY > 100) { closeModals(); setTimeout(() => { sheet.style.transform = ''; }, 300); } else { sheet.style.transform = ''; } currentY = 0; });
+        });
+    }
+
+       // =================================================================
+    // PEGAR ESTO JUSTO DEBAJO DE LA FUNCIÓN enableSwipeToClose()
+    // =================================================================
+
+    // --- 1. SISTEMA DE BASE DE DATOS (IndexedDB) ---
+    const dbName = "bearplayerDB";
+
+    function openDB(callback) {
+        const request = indexedDB.open(dbName, 1);
+        request.onupgradeneeded = (e) => {
+            const db = e.target.result;
+            if (!db.objectStoreNames.contains("media")) {
+                db.createObjectStore("media");
+            }
+        };
+        request.onsuccess = (e) => callback(e.target.result);
+        request.onerror = (e) => console.log("DB Error", e);
+    }
+
+    function saveToDB(key, file) {
+        openDB((db) => {
+            const tx = db.transaction("media", "readwrite");
+            tx.objectStore("media").put(file, key);
+        });
+    }
+
+    function loadFromDB(key, callback) {
+        openDB((db) => {
+            const tx = db.transaction("media", "readonly");
+            const req = tx.objectStore("media").get(key);
+            req.onsuccess = () => {
+                if (req.result) callback(req.result);
+                else callback(null);
+            };
+            req.onerror = () => callback(null);
+        });
+    }
+
+    function deleteFromDB(key) {
+        openDB((db) => {
+            const tx = db.transaction("media", "readwrite");
+            tx.objectStore("media").delete(key);
+        });
+    }
+
+    // --- 2. LÓGICA DE ECUALIZADOR (11 BANDAS) ---
+    function openEqModal() {
+        document.getElementById('modalFx').classList.remove('open');
+        setTimeout(() => {
+            document.getElementById('modalEq').classList.add('open');
+            state.eqValues.forEach((val, i) => updateSliderVisual(i, val));
+        }, 50);
+    }
+
+    function closeEqModal() {
+        document.getElementById('modalEq').classList.remove('open');
+        setTimeout(() => document.getElementById('modalFx').classList.add('open'), 50);
+    }
+
+    function startDrag(e, index) {
+        e.preventDefault();
+        const container = e.currentTarget.querySelector('.el-slider__runway');
+        const rect = container.getBoundingClientRect();
+
+        const handleMove = (moveEvent) => {
+            const clientY = moveEvent.touches ? moveEvent.touches[0].clientY : moveEvent.clientY;
+            let percent = 1 - ((clientY - rect.top) / rect.height);
+            if (percent < 0) percent = 0; if (percent > 1) percent = 1;
+            const db = (percent - 0.5) * 24;
+            updateEq(index, db);
+            updateSliderVisual(index, db);
+        };
+
+        const handleEnd = () => {
+            document.removeEventListener('mousemove', handleMove);
+            document.removeEventListener('mouseup', handleEnd);
+            document.removeEventListener('touchmove', handleMove);
+            document.removeEventListener('touchend', handleEnd);
+        };
+
+        handleMove(e);
+        document.addEventListener('mousemove', handleMove);
+        document.addEventListener('mouseup', handleEnd);
+        document.addEventListener('touchmove', handleMove, { passive: false });
+        document.addEventListener('touchend', handleEnd);
+    }
+
+    function updateSliderVisual(index, db) {
+        let percent = ((db + 12) / 24) * 100;
+        const bar = document.getElementById(`bar-${index}`);
+        const btn = document.getElementById(`btn-${index}`);
+        if (bar && btn) {
+            if (percent >= 50) { bar.style.bottom = '50%'; bar.style.height = (percent - 50) + '%'; }
+            else { bar.style.bottom = percent + '%'; bar.style.height = (50 - percent) + '%'; }
+            btn.style.bottom = percent + '%';
+        }
+    }
+
+    function updateEq(index, value) {
+        state.eqValues[index] = value;
+        if (typeof audioCtx !== 'undefined' && eqNodes[index]) {
+            eqNodes[index].gain.setTargetAtTime(value, audioCtx.currentTime, 0.1);
+        }
+    }
+
+    function setEqPreset(name) {
+        let v = new Array(11).fill(0);
+        switch(name) {
+            case 'bass': v = [5, 6, 5, 3, 1, 0, 0, 0, 0, 0, 0]; break;
+            case 'vocal': v = [-2, -2, -1, 1, 3, 5, 4, 2, 0, 0, 0]; break;
+            case 'rock': v = [4, 3, 1, -1, -2, 0, 2, 4, 5, 4, 3]; break;
+            case 'pop': v = [2, 3, 1, 0, 0, 0, 1, 2, 3, 2, 1]; break;
+            case 'flat': v = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; break;
+        }
+        v.forEach((val, i) => { updateEq(i, val); updateSliderVisual(i, val); });
+        showToast("EQ: " + name.toUpperCase());
+    }
+
+    // --- 3. LÓGICA DE VIDEOS (FONDO Y PLAYER) ---
+
+    // Fondo Principal
+    function setVideoBackground(input) {
+        if (input.files && input.files[0]) {
+            const file = input.files[0];
+            const videoUrl = URL.createObjectURL(file);
+            const vid = document.getElementById('bgVideo');
+
+            vid.src = videoUrl;
+            vid.style.display = 'block';
+            vid.play().catch(e => console.log(e));
+
+            document.body.style.backgroundImage = 'none';
+            document.documentElement.style.setProperty('--user-bg', 'none');
+
+            saveToDB('mainVideo', file);
+            localStorage.setItem('bgType', 'video');
+            localStorage.removeItem('userBg');
+            showToast("Video Inicio Guardado");
+        }
+    }
+
+    // Video del Reproductor (Transparente)
+    function setPlayerVideo(input) {
+        if (input.files && input.files[0]) {
+            const file = input.files[0];
+            const videoUrl = URL.createObjectURL(file);
+
+            const player = document.getElementById('playerView');
+            const localVid = document.getElementById('playerLocalVideo');
+            const overlay = document.getElementById('playerOverlay');
+
+            localVid.src = videoUrl;
+            localVid.classList.remove('hidden');
+            overlay.classList.remove('hidden');
+
+            player.style.background = 'transparent';
+            player.style.backgroundColor = 'rgba(0,0,0,0.3)';
+            player.style.backdropFilter = 'blur(4px)';
+
+            saveToDB('playerVideo', file);
+            localStorage.setItem('playerBgType', 'video');
+
+            showToast("Video Player Guardado");
+            closeModals();
+        }
+    }
+
+    function clearPlayerVideo() {
+        const player = document.getElementById('playerView');
+        const localVid = document.getElementById('playerLocalVideo');
+        const overlay = document.getElementById('playerOverlay');
+
+        localVid.classList.add('hidden');
+        overlay.classList.add('hidden');
+        localVid.src = "";
+
+        player.style.background = '';
+        player.style.backgroundColor = '#050505';
+        player.style.backgroundImage = 'linear-gradient(180deg, rgba(255,255,255,0.02) 0%, rgba(0,0,0,0.9) 100%)';
+        player.style.backdropFilter = 'none';
+
+        deleteFromDB('playerVideo');
+        localStorage.setItem('playerBgType', 'default');
+        showToast("Video Player Quitado");
+    }
+
+    // --- 4. TEMA DEL REPRODUCTOR ---
+    function openPlayerTheme() { document.getElementById('modalPlayerTheme').classList.add('open'); }
+
+    function setPlayerStyle(type, value) {
+        const player = document.getElementById('playerView');
+        const bgVideo = document.getElementById('bgVideo'); // Referencia general
+
+        if (type === 'color') {
+            player.style.backgroundImage = 'none';
+            player.style.backgroundColor = value;
+            localStorage.setItem('playerStyleType', 'color');
+            localStorage.setItem('playerStyleValue', value);
+        } else if (type === 'gradient') {
+            player.style.backgroundColor = 'transparent';
+            player.style.backgroundImage = value;
+            localStorage.setItem('playerStyleType', 'gradient');
+            localStorage.setItem('playerStyleValue', value);
+        }
+    }
+
+    // --- 5. CONVERTIR VIDEO A AUDIO ---
+    function handleConvertClick() {
+        if(window.Android && window.Android.pickAndConvertVideo) {
+            window.Android.pickAndConvertVideo();
+        } else {
+            document.getElementById('convertVideoInput').click();
+        }
+    }
+
+    function mockConvertVideo(input) {
+        if (input.files && input.files[0]) {
+            const file = input.files[0];
+            showToast("Procesando...");
+            setTimeout(() => {
+                const newSong = {
+                    id: 'vid_' + Date.now(),
+                    title: file.name.split('.')[0],
+                    artist: "Video Audio",
+                    url: URL.createObjectURL(file),
+                    cover: null,
+                    duration: 0
+                };
+                state.playlist.unshift(newSong);
+                state.displayList = [...state.playlist];
+                renderList();
+                showToast("¡Audio Extraído!");
+            }, 1000);
+        }
+    }
+
+    // ==========================================
+    // CARGA INICIAL (WINDOW.ONLOAD)
+    // ==========================================
+    window.onload = () => {
+        loadIcons();
+        enableSwipeToClose();
+
+        // 1. Cargar Color
+        const savedColor = localStorage.getItem('themeColor');
+        if(savedColor) setThemeColor(savedColor);
+
+        // 2. Cargar Fondo Inicio (Video o Imagen)
+        const bgType = localStorage.getItem('bgType');
+        if (bgType === 'video') {
+            loadFromDB('mainVideo', (file) => {
+                if(file) {
+                    const vid = document.getElementById('bgVideo');
+                    vid.src = URL.createObjectURL(file);
+                    vid.style.display = 'block';
+                    vid.play().catch(e => console.log("Bg error", e));
+                    document.body.style.backgroundImage = 'none';
+                }
+            });
+        } else {
+            const savedBg = localStorage.getItem('userBg');
+            if(savedBg) {
+                document.documentElement.style.setProperty('--user-bg', `url('${savedBg}')`);
+                document.body.style.backgroundImage = `url('${savedBg}')`;
+            }
+        }
+
+        // 3. Cargar Fondo Player (Video o Color)
+        const playerBgType = localStorage.getItem('playerBgType');
+        if (playerBgType === 'video') {
+            loadFromDB('playerVideo', (file) => {
+                if (file) {
+                    const player = document.getElementById('playerView');
+                    const localVid = document.getElementById('playerLocalVideo');
+                    const overlay = document.getElementById('playerOverlay');
+
+                    localVid.src = URL.createObjectURL(file);
+                    localVid.classList.remove('hidden');
+                    overlay.classList.remove('hidden');
+
+                    player.style.background = 'transparent';
+                    player.style.backgroundColor = 'rgba(0,0,0,0.3)';
+                    player.style.backdropFilter = 'blur(4px)';
+                    localVid.play().catch(e => console.log("Player Vid error", e));
+                }
+            });
+        } else {
+            const player = document.getElementById('playerView');
+            const type = localStorage.getItem('playerStyleType');
+            const val = localStorage.getItem('playerStyleValue');
+            const oldBg = localStorage.getItem('playerBg');
+
+            if(type === 'color' && val) {
+                player.style.backgroundImage = 'none'; player.style.backgroundColor = val;
+            } else if (type === 'gradient' && val) {
+                player.style.backgroundImage = val; player.style.backgroundColor = 'transparent';
+            } else if (oldBg) {
+                document.documentElement.style.setProperty('--player-bg', oldBg);
+            }
+        }
+
+        // 4. Inicializar Android y Escaneo
+        let bridgeCheck = 0;
+        const checkAndroid = setInterval(() => {
+            if(typeof window.Android !== 'undefined') {
+                clearInterval(checkAndroid);
+                manualForceScan();
+            } else {
+                bridgeCheck++;
+                if(bridgeCheck > 30) clearInterval(checkAndroid);
+            }
+        }, 100);
+
+        let tries = 0;
+        const retryInterval = setInterval(() => {
+            if(state.playlist.length === 0 && typeof window.Android !== 'undefined' && tries < 5) {
+                manualForceScan(); tries++;
+            } else if (state.playlist.length > 0) clearInterval(retryInterval);
+        }, 2000);
+
+        setTimeout(loadIcons, 100);
+    };
+</script>
+</body>
+</html>

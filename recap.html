@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Recap</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg-deep: #080808; --accent: #a78bfa; --text-main: #ffffff; --font-main: 'Outfit', sans-serif; }
+        body { background-color: var(--bg-deep); color: var(--text-main); font-family: var(--font-main); padding: 24px; }
+    </style>
+</head>
+<body>
+    <a href="index.html" class="absolute top-6 left-6 text-gray-400">← Volver</a>
+    <div class="mt-10">
+        <h1 class="text-4xl font-bold mb-2">TU RECAP</h1>
+        <p class="text-[var(--accent)] text-sm font-bold tracking-widest uppercase mb-8">Estadísticas</p>
+
+        <div class="bg-[#111] p-6 rounded-3xl border border-[#222] mb-6 relative overflow-hidden">
+            <div class="absolute right-[-20px] top-[-20px] w-32 h-32 bg-[var(--accent)] opacity-10 rounded-full blur-2xl"></div>
+            <p class="text-xs text-gray-400 font-bold uppercase mb-2 relative z-10">Artista Top</p>
+            <p id="topArtist" class="text-3xl font-bold text-white relative z-10">--</p>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4">
+            <div class="bg-[#111] p-5 rounded-2xl border border-[#222]">
+                <p class="text-3xl font-bold text-white mb-1" id="playCount">0</p>
+                <p class="text-xs text-gray-500 font-bold uppercase">Reproducciones</p>
+            </div>
+            <div class="bg-[#111] p-5 rounded-2xl border border-[#222]">
+                <p class="text-3xl font-bold text-white mb-1" id="minCount">0</p>
+                <p class="text-xs text-gray-500 font-bold uppercase">Minutos</p>
+            </div>
+        </div>
+    </div>
+<script>
+    // Stats falsas para demo si no hay reales, o leer de localStorage
+    // Nota: El Player.html debería escribir en 'stats' cada vez que reproduce.
+    // Como esta es una demo "clean", mostramos 0 si no hay datos.
+    const stats = JSON.parse(localStorage.getItem('stats') || '{"played":0, "artists":{}}');
+    
+    document.getElementById('playCount').innerText = stats.played;
+    
+    let maxA = 0; let topA = "Nadie";
+    for(let a in stats.artists) {
+        if(stats.artists[a] > maxA) { maxA = stats.artists[a]; topA = a; }
+    }
+    document.getElementById('topArtist').innerText = topA;
+    
+    const savedColor = localStorage.getItem('themeColor');
+    if(savedColor) document.documentElement.style.setProperty('--accent', savedColor);
+</script>
+</body>
+</html>

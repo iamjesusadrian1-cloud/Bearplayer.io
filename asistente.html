@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dark AI Assistant</title>
+    <script src="tailwindcss.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;800&family=Space+Grotesk:wght@300;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-deep: #050505;
+            --accent: #a78bfa;
+            --accent-glow: rgba(167, 139, 250, 0.5);
+            --cyan-glow: rgba(34, 211, 238, 0.4);
+            --record-red: #ef4444;
+        }
+        body {
+            background-color: var(--bg-deep);
+            background-image: radial-gradient(circle at 50% 50%, #1a103c 0%, #050505 80%);
+            color: white;
+            font-family: 'Outfit', sans-serif;
+            overflow: hidden;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* --- NÚCLEO DE IA (ORB) --- */
+        .orb-wrapper {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            z-index: 20;
+        }
+
+        .orb-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 0.2s ease;
+        }
+        .orb-wrapper:active .orb-container { transform: scale(0.95); }
+
+        .ring {
+            position: absolute;
+            border-radius: 50%;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            box-shadow: 0 0 20px rgba(167, 139, 250, 0.1);
+            pointer-events: none;
+            inset: 0;
+            margin: auto;
+        }
+        .ring-1 { width: 100%; height: 100%; animation: spin 20s linear infinite; border-color: rgba(167, 139, 250, 0.1); border-top-color: var(--accent); }
+        .ring-2 { width: 80%; height: 80%; animation: spin-reverse 15s linear infinite; border-color: rgba(255, 255, 255, 0.05); border-bottom-color: rgba(34, 211, 238, 0.3); }
+        .ring-3 { width: 120%; height: 120%; opacity: 0; transition: opacity 0.5s; border: 1px dashed rgba(167, 139, 250, 0.2); }
+
+        .core {
+            width: 140px; height: 140px;
+            background: radial-gradient(circle at 30% 30%, #4c1d95, #000);
+            border-radius: 50%;
+            position: relative;
+            z-index: 10;
+            box-shadow: inset -10px -10px 20px rgba(0,0,0,0.8), 0 0 30px var(--accent-glow);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* ESTADOS */
+        .state-idle .core { box-shadow: 0 0 20px rgba(167, 139, 250, 0.2); animation: float 6s ease-in-out infinite; }
+        .state-idle .mic-icon { opacity: 0.8; transform: scale(1); color: white; }
+
+        .state-listening .core {
+            width: 160px; height: 160px;
+            background: radial-gradient(circle, var(--record-red), #7f1d1d);
+            box-shadow: 0 0 60px rgba(239, 68, 68, 0.6), 0 0 100px rgba(239, 68, 68, 0.2);
+            animation: pulse-listen 1.5s infinite ease-in-out;
+        }
+        .state-listening .ring-3 { opacity: 1; border-color: rgba(239, 68, 68, 0.3); animation: spin 4s linear infinite; }
+        .state-listening .mic-icon { opacity: 1; transform: scale(1.2); color: white; animation: mic-bounce 1s infinite; }
+
+        .state-processing .core {
+            width: 80px; height: 80px;
+            background: white;
+            box-shadow: 0 0 50px white, 0 0 100px var(--cyan-glow);
+            animation: spin-fast 0.5s infinite linear;
+        }
+        .state-processing .ring { opacity: 0; }
+        .state-processing .mic-icon { opacity: 0; }
+
+        .state-error .core {
+            background: radial-gradient(circle, #ef4444, #7f1d1d);
+            box-shadow: 0 0 40px #ef4444;
+        }
+
+        /* SPEAKING STATE */
+        .state-speaking .core {
+            width: 150px; height: 150px;
+            background: radial-gradient(circle, #22d3ee, #0891b2);
+            box-shadow: 0 0 60px rgba(34, 211, 238, 0.6);
+            animation: pulse-speak 0.5s infinite alternate;
+        }
+        .state-speaking .mic-icon { opacity: 0.5; transform: scale(0.8); }
+
+        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        @keyframes spin-reverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+        @keyframes spin-fast { 0% { transform: rotate(0deg) scale(0.8); } 50% { transform: scale(1.1); } 100% { transform: rotate(360deg) scale(0.8); } }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        @keyframes pulse-listen { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+        @keyframes pulse-speak { 0% { box-shadow: 0 0 40px rgba(34, 211, 238, 0.4); } 100% { box-shadow: 0 0 80px rgba(34, 211, 238, 0.8); } }
+        @keyframes mic-bounce { 0%, 100% { transform: scale(1.2); } 50% { transform: scale(1.4); } }
+
+        .transcript-box {
+            margin-top: 40px;
+            text-align: center;
+            height: 120px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            padding: 0 20px;
+            z-index: 20;
+            width: 100%;
+        }
+        .status-text {
+            font-family: 'Space Grotesk', sans-serif;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            font-size: 12px;
+            color: #888;
+            margin-bottom: 8px;
+            transition: color 0.3s;
+        }
+        .live-text {
+            font-size: 24px; font-weight: 500;
+            line-height: 1.3;
+            color: white;
+            opacity: 0; transform: translateY(10px);
+            transition: all 0.3s;
+            max-width: 90%;
+            text-align: center;
+        }
+        .live-text.active { opacity: 1; transform: translateY(0); }
+
+        .visualizer-bars {
+            display: flex; gap: 6px; height: 40px; align-items: center;
+            position: absolute; bottom: 120px; opacity: 0; transition: opacity 0.3s;
+        }
+        .state-listening .visualizer-bars { opacity: 1; }
+        .bar {
+            width: 6px; background: var(--record-red); border-radius: 4px;
+            animation: sound-wave 0.5s ease-in-out infinite;
+        }
+        @keyframes sound-wave { 0%, 100% { height: 10px; opacity: 0.5; } 50% { height: 40px; opacity: 1; } }
+    </style>
+</head>
+<body class="state-idle" id="bodyState">
+
+<div class="absolute top-0 w-full p-8 flex justify-between items-center z-50">
+    <button onclick="window.location.href='index.html'" class="flex items-center gap-3 text-gray-400 hover:text-white transition-colors group p-2">
+        <div class="w-10 h-10 rounded-full border border-white/10 flex items-center justify-center group-hover:bg-white/10 transition-colors">
+            <!-- SVG Arrow Left -->
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+        </div>
+        <span class="text-xs font-bold tracking-[0.2em] group-hover:translate-x-1 transition-transform">VOLVER</span>
+    </button>
+    <div class="flex items-center gap-2 opacity-50">
+        <div class="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+        <span class="text-[10px] font-bold tracking-widest">ONLINE</span>
+    </div>
+</div>
+
+<!-- BOTÓN CENTRAL -->
+<div class="orb-wrapper" onclick="toggleInteraction()">
+    <div class="orb-container">
+        <div class="ring ring-1"></div>
+        <div class="ring ring-2"></div>
+        <div class="ring ring-3"></div>
+        <div class="core">
+            <!-- SVG Mic Icon -->
+            <svg id="micIcon" class="mic-icon text-white w-10 h-10 transition-all duration-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+        </div>
+    </div>
+</div>
+
+<div class="visualizer-bars">
+    <div class="bar" style="animation-delay: 0.1s"></div>
+    <div class="bar" style="animation-delay: 0.2s"></div>
+    <div class="bar" style="animation-delay: 0.3s"></div>
+    <div class="bar" style="animation-delay: 0.4s"></div>
+    <div class="bar" style="animation-delay: 0.5s"></div>
+    <div class="bar" style="animation-delay: 0.4s"></div>
+    <div class="bar" style="animation-delay: 0.3s"></div>
+    <div class="bar" style="animation-delay: 0.2s"></div>
+    <div class="bar" style="animation-delay: 0.1s"></div>
+</div>
+
+<div class="transcript-box">
+    <p id="systemStatus" class="status-text">TOCA PARA HABLAR</p>
+    <h2 id="liveTranscript" class="live-text">...</h2>
+</div>
+
+<div class="absolute bottom-12 w-full px-8">
+    <div class="flex flex-wrap justify-center gap-2 opacity-40 text-[10px] font-mono text-gray-400">
+        <span class="border border-white/20 px-3 py-1 rounded-full">"Pon música"</span>
+        <span class="border border-white/20 px-3 py-1 rounded-full">"Siguiente"</span>
+        <span class="border border-white/20 px-3 py-1 rounded-full">"Pon Linkin Park"</span>
+    </div>
+</div>
+
+<script>
+    // --- CONFIGURACIÓN ---
+    const channel = new BroadcastChannel('dark_player_channel');
+
+    let isListening = false;
+    let recognition;
+
+    const body = document.getElementById('bodyState');
+    const systemStatus = document.getElementById('systemStatus');
+    const liveTranscript = document.getElementById('liveTranscript');
+
+    // --- SISTEMA DE VOZ (TTS) ---
+    function speak(text) {
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel(); // Silenciar anterior
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'es-ES'; // Español
+            utterance.rate = 1.2;     // Velocidad natural
+
+            // Animación mientras habla
+            utterance.onstart = () => updateVisualState('speaking');
+            utterance.onend = () => {
+                if(!isListening) updateVisualState('idle');
+            };
+            window.speechSynthesis.speak(utterance);
+        }
+    }
+
+    // --- INICIALIZAR RECONOCIMIENTO ---
+    function initSpeech() {
+        // Compatibilidad Cross-Browser
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+        if (!SpeechRecognition) {
+            systemStatus.innerText = "NAVEGADOR NO COMPATIBLE";
+            systemStatus.style.color = "#ef4444";
+            body.className = "state-error";
+            return null;
+        }
+
+        const rec = new SpeechRecognition();
+        rec.lang = 'es-ES';
+        rec.continuous = true;
+        rec.interimResults = true;
+
+        rec.onstart = () => {
+            console.log("Micrófono activado");
+            // Solo si el usuario pidió escuchar (evitar activaciones fantasma)
+            if(isListening) updateVisualState('listening');
+        };
+
+        rec.onend = () => {
+            console.log("Micrófono desactivado");
+            if (isListening) {
+                // Si se cortó inesperadamente, intentamos reiniciar
+                try { rec.start(); } catch(e) { isListening = false; updateVisualState('idle'); }
+            }
+        };
+
+        rec.onresult = (event) => {
+            // CORRECCIÓN AUDIO REPETIDO: Construir string limpio desde cero
+            let interim = "";
+            // Solo nos interesa el último resultado final o interino
+            // No acumulamos en variable global para evitar el eco
+
+            const latestResult = event.results[event.results.length - 1];
+            if (latestResult.isFinal) {
+                // Si es final, lo mostramos, pero el proceso real se hace al dar click en parar
+                liveTranscript.innerText = `"${latestResult[0].transcript}"`;
+            } else {
+                liveTranscript.innerText = `"${latestResult[0].transcript}"`;
+            }
+            liveTranscript.classList.add('active');
+        };
+
+        rec.onerror = (event) => {
+            console.error("Error Speech:", event.error);
+            if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+                systemStatus.innerText = "PERMISO DENEGADO";
+                systemStatus.style.color = "#ef4444";
+                body.className = "state-error";
+                isListening = false;
+                speak("Necesito permiso para usar el micrófono.");
+            }
+        };
+
+        return rec;
+    }
+
+    // Cargar motor al inicio
+    recognition = initSpeech();
+
+    // --- CONTROLADOR DE CLIC PRINCIPAL ---
+    function toggleInteraction() {
+        if (!recognition) {
+            alert("Tu navegador no soporta control por voz.");
+            return;
+        }
+
+        // Si la IA está hablando, la callamos para escuchar al usuario
+        if (window.speechSynthesis && window.speechSynthesis.speaking) {
+            window.speechSynthesis.cancel();
+        }
+
+        if (isListening) {
+            // SEGUNDO CLIC: PARAR Y ENVIAR
+            stopAndSend();
+        } else {
+            // PRIMER CLIC: EMPEZAR A ESCUCHAR
+            startListening();
+        }
+    }
+
+    function startListening() {
+        liveTranscript.innerText = "...";
+        isListening = true;
+        try {
+            recognition.start();
+            updateVisualState('listening');
+        } catch(e) {
+            console.log("Error al iniciar (quizás ya estaba activo):", e);
+            updateVisualState('listening'); // Forzar visual
+        }
+    }
+
+    function stopAndSend() {
+        isListening = false;
+        recognition.stop();
+        updateVisualState('processing');
+
+        // Esperar medio segundo para asegurar que tenemos el texto completo
+        setTimeout(() => {
+            let finalText = liveTranscript.innerText.replace(/"/g, '').trim();
+
+            if (finalText === "..." || finalText === "") {
+                systemStatus.innerText = "NO ESCUCHÉ NADA";
+                systemStatus.style.color = "#ef4444";
+                speak("No te escuché.");
+                setTimeout(() => updateVisualState('idle'), 2000);
+            } else {
+                processCommand(finalText);
+            }
+        }, 500);
+    }
+
+    function updateVisualState(state) {
+        body.className = `state-${state}`;
+        liveTranscript.classList.remove('active'); // Reset anim texto
+
+        if (state === 'listening') {
+            systemStatus.innerText = "GRABANDO... TOCA PARA ENVIAR";
+            systemStatus.style.color = "#ef4444";
+        } else if (state === 'processing') {
+            systemStatus.innerText = "PROCESANDO...";
+            systemStatus.style.color = "#22d3ee";
+        } else if (state === 'speaking') {
+            systemStatus.innerText = "DARK RESPONDIENDO...";
+            systemStatus.style.color = "#22d3ee";
+        } else {
+            systemStatus.innerText = "TOCA PARA HABLAR";
+            systemStatus.style.color = "#888";
+        }
+    }
+
+    // --- CEREBRO INTELIGENTE ---
+    function processCommand(text) {
+        // Limpieza básica
+        const cleanText = text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+        // Eliminamos la palabra clave si el usuario la dijo por costumbre, aunque ya no es necesaria
+        const command = cleanText.replace(/^dark\s+/, "").trim();
+
+        let action = null;
+        let value = null;
+        let responseText = "";
+
+        // Lógica de Comandos
+        if (command.match(/reproducir|play|pon|toca|musica/)) {
+            // Detectar si pide canción específica: "pon numb"
+            const songMatch = command.match(/(?:pon|toca|reproducir)\s+(.+)/);
+
+            if (songMatch && songMatch[1]) {
+                const query = songMatch[1].trim();
+                // Evitar falsos positivos como "pon música"
+                if (!query.match(/^(musica|algo|aleatorio)$/)) {
+                    action = 'playSpecific';
+                    value = query;
+                    responseText = `Ok, colocando ${query}.`;
+                } else {
+                    action = 'play';
+                    responseText = "Reproduciendo música.";
+                }
+            } else {
+                action = 'play';
+                responseText = "Reproduciendo.";
+            }
+        }
+        else if (command.match(/pausa|para|detener|silencio|callate/)) {
+            action = 'pause';
+            responseText = "Música pausada.";
+        }
+        else if (command.match(/siguiente|pasa|cambia|otra|next/)) {
+            action = 'next';
+            responseText = "Siguiente canción.";
+        }
+        else if (command.match(/anterior|atras|volver/)) {
+            action = 'prev';
+            responseText = "Pista anterior.";
+        }
+        else if (command.match(/volumen/)) {
+            if (command.match(/sube|alto|mas/)) { action = 'volumeUp'; responseText = "Subiendo volumen."; }
+            else if (command.match(/baja|bajo|menos/)) { action = 'volumeDown'; responseText = "Bajando volumen."; }
+            else if (command.match(/maximo|tope/)) { action = 'volumeMax'; responseText = "Volumen al máximo."; }
+        }
+        else if (command.match(/aleatorio|mezclar|shuffle/)) {
+            action = 'shuffle';
+            responseText = "Modo aleatorio activado.";
+        }
+
+        // Ejecución
+        if (action) {
+            channel.postMessage({ type: action, payload: value });
+            systemStatus.innerText = "COMANDO EJECUTADO";
+            systemStatus.style.color = "#4ade80";
+            speak(responseText);
+            // Volver a idle cuando termine de hablar (la función speak maneja el onend)
+        } else {
+            // Intento de búsqueda directa si no es un comando conocido y es largo
+            if (command.length > 3) {
+                 channel.postMessage({ type: 'playSpecific', payload: command });
+                 systemStatus.innerText = "BUSCANDO...";
+                 systemStatus.style.color = "#a78bfa";
+                 speak(`Buscando ${command}.`);
+            } else {
+                systemStatus.innerText = "NO ENTENDÍ";
+                systemStatus.style.color = "#ef4444";
+                speak("No entendí, intenta de nuevo.");
+                setTimeout(() => updateVisualState('idle'), 2000);
+            }
+        }
+    }
+</script>
+</body>
+</html>

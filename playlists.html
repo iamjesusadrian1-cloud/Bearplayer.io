@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Playlists</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg-deep: #080808; --accent: #a78bfa; --text-main: #ffffff; --font-main: 'Outfit', sans-serif; }
+        body { background-color: var(--bg-deep); color: var(--text-main); font-family: var(--font-main); padding: 20px; }
+    </style>
+</head>
+<body>
+    <div class="flex items-center gap-4 mb-6">
+        <a href="index.html" class="w-10 h-10 flex items-center justify-center bg-white/10 rounded-full text-white">←</a>
+        <h1 class="text-2xl font-bold">Mis Playlists</h1>
+    </div>
+
+    <button onclick="createPlaylist()" class="w-full py-4 border-2 border-dashed border-white/20 rounded-2xl text-gray-400 font-bold mb-6 hover:border-[var(--accent)] hover:text-[var(--accent)] transition">+ CREAR NUEVA</button>
+
+    <div id="plContainer" class="flex flex-col gap-3"></div>
+
+<script>
+    let playlists = JSON.parse(localStorage.getItem('playlists') || '[]');
+    const savedColor = localStorage.getItem('themeColor');
+    if(savedColor) document.documentElement.style.setProperty('--accent', savedColor);
+
+    function render() {
+        const c = document.getElementById('plContainer');
+        c.innerHTML = "";
+        playlists.forEach(p => {
+            const div = document.createElement('div');
+            div.className = "w-full p-4 bg-white/5 rounded-2xl flex items-center justify-between";
+            div.innerHTML = `
+                <div class="flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-lg bg-[var(--accent)]/20 flex items-center justify-center text-[var(--accent)]">
+                        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 3c1.66 0 3 1.34 3 3s-1.34 3-3 3-3-1.34-3-3 1.34-3 3-3zm0 14.2c-2.5 0-4.71-1.28-6-3.22.03-1.99 4-3.08 6-3.08 1.99 0 5.97 1.09 6 3.08-1.29 1.94-3.5 3.22-6 3.22z"/></svg>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-white">${p.name}</h3>
+                        <p class="text-xs text-gray-500">${p.tracks.length} canciones</p>
+                    </div>
+                </div>
+                <button onclick="deletePl('${p.id}')" class="text-red-400 px-3">Borrar</button>
+            `;
+            c.appendChild(div);
+        });
+    }
+
+    function createPlaylist() {
+        const name = prompt("Nombre de la Playlist:");
+        if(name) {
+            playlists.push({ id: Date.now().toString(), name: name, tracks: [] });
+            localStorage.setItem('playlists', JSON.stringify(playlists));
+            render();
+        }
+    }
+
+    function deletePl(id) {
+        if(confirm("¿Eliminar playlist?")) {
+            playlists = playlists.filter(p => p.id !== id);
+            localStorage.setItem('playlists', JSON.stringify(playlists));
+            render();
+        }
+    }
+
+    render();
+</script>
+</body>
+</html>

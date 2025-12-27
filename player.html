@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Dark Song - Player</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;800&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --bg-deep: #050505; --accent: #a78bfa; --text-main: #ffffff; --font-main: 'Outfit', sans-serif; }
+        body { background-color: var(--bg-deep); color: var(--text-main); font-family: var(--font-main); overflow: hidden; height: 100vh; }
+        
+        /* PLAYER BG ANIMADO */
+        #playerBg { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(30,30,30,0.5) 0%, #000 100%); z-index: -2; transition: background 1s; }
+        
+        /* COVER ART */
+        .cover-container { width: 85vw; max-width: 320px; aspect-ratio: 1/1; margin: 0 auto; position: relative; z-index: 10; }
+        .cover-box { width: 100%; height: 100%; border-radius: 40px; overflow: hidden; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.8); border: 1px solid rgba(255,255,255,0.1); position: relative; }
+        
+        .playing-anim .cover-box { animation: breathe 4s ease-in-out infinite; }
+        @keyframes breathe { 0%, 100% { transform: scale(1); box-shadow: 0 25px 50px -12px rgba(0,0,0,0.8); } 50% { transform: scale(1.02); box-shadow: 0 35px 60px -12px var(--accent-glow); } }
+
+        /* VISUALIZER */
+        #visualizerCanvas { position: absolute; bottom: 0; left: 0; width: 100%; height: 60%; z-index: 20; pointer-events: none; opacity: 0.8; mask-image: linear-gradient(to top, black 20%, transparent 100%); }
+        
+        /* CONTROLES */
+        input[type=range] { -webkit-appearance: none; width: 100%; background: rgba(255,255,255,0.1); height: 6px; border-radius: 99px; outline: none; }
+        input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; height: 12px; width: 12px; background: var(--accent); border-radius: 50%; box-shadow: 0 0 10px var(--accent); }
+        
+        .btn-icon { color: #888; transition: all 0.2s; }
+        .btn-icon:active { transform: scale(0.9); color: var(--accent); }
+        .btn-active { color: var(--accent) !important; text-shadow: 0 0 12px var(--accent); }
+        .play-btn { width: 72px; height: 72px; border-radius: 50%; background: white; color: black; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 30px rgba(255,255,255,0.2); }
+        
+        /* MODALS */
+        .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); z-index: 50; display: none; align-items: flex-end; }
+        .modal-bg.open { display: flex; }
+        .sheet { width: 100%; background: #121212; border-top-left-radius: 30px; border-top-right-radius: 30px; padding: 30px; border-top: 1px solid rgba(255,255,255,0.1); animation: slideUp 0.3s cubic-bezier(0.2, 0.8, 0.2, 1); }
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+    <div id="playerBg"></div>
+
+    <div class="flex flex-col h-full relative p-6">
+        <!-- TOP BAR -->
+        <div class="flex justify-between items-center mb-6 z-30">
+            <button onclick="window.location.href='index.html'" class="w-10 h-10 flex items-center justify-center text-white bg-white/5 rounded-full backdrop-blur-md">
+                <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M7.41 8.59L12 13.17l4.59-4.58L18 10l-6 6-6-6 1.41-1.41z"/></svg>
+            </button>
+            <span class="text-[10px] font-bold tracking-[0.2em] text-gray-400">AHORA SUENA</span>
+            <button onclick="toggleLyrics()" class="w-10 h-10 flex items-center justify-center text-white/50 bg-white/5 rounded-full backdrop-blur-md" id="btnLyrics">
+                <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M4 4h10v2H4V4zm0 4h10v2H4V8zm0 4h6v2H4v-2zm12-8h4v2h-4V4zm0 4h4v2h-4V8zm0 4h4v2h-4v-2z"/></svg>
+            </button>
+        </div>
+
+        <!-- MAIN CONTENT -->
+        <div class="flex-grow flex flex-col items-center justify-center relative z-20">
+            <div id="coverContainerAnim" class="cover-container mb-8">
+                <div class="cover-box">
+                    <img id="fullCover" src="fondo_music.png" class="w-full h-full object-cover" onerror="this.src='https://via.placeholder.com/400'">
+                    <canvas id="visualizerCanvas"></canvas> <!-- CANVAS AQUI -->
+                    
+                    <!-- LYRICS OVERLAY -->
+                    <div id="lyricsOverlay" class="absolute inset-0 bg-black/80 backdrop-blur-md p-6 hidden flex-col items-center text-center overflow-y-auto">
+                        <p id="lyricsText" class="text-white text-lg font-medium leading-loose whitespace-pre-wrap">No hay letra.</p>
+                        <button onclick="editLyrics()" class="mt-4 text-xs text-gray-400 border border-gray-600 px-3 py-1 rounded-full">Editar</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="text-center w-full px-4">
+                <h2 id="fullTitle" class="text-2xl font-bold text-white mb-1 truncate">Cargando...</h2>
+                <p id="fullArtist" class="text-[var(--accent)] font-medium text-lg truncate opacity-90">...</p>
+            </div>
+        </div>
+
+        <!-- CONTROLS -->
+        <div class="w-full mt-auto z-30 pb-4">
+            <div id="activeFxBadges" class="flex justify-center gap-2 mb-6 h-5"></div> <!-- Badges de efectos -->
+
+            <div class="mb-6">
+                <input type="range" id="progress" min="0" max="100" value="0">
+                <div class="flex justify-between text-[11px] font-mono text-gray-500 mt-2">
+                    <span id="currTime">0:00</span>
+                    <span id="totTime">0:00</span>
+                </div>
+            </div>
+
+            <div class="flex justify-between items-center mb-8 px-2">
+                <button onclick="toggleShuffle()" id="btnShuffle" class="btn-icon"><svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></button>
+                <div class="flex items-center gap-6">
+                    <button onclick="prev()" class="btn-icon text-white"><svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+                    <button onclick="togglePlay()" class="play-btn active:scale-95 transition-transform">
+                        <svg id="playIcon" class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                    </button>
+                    <button onclick="next()" class="btn-icon text-white"><svg class="w-8 h-8" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+                </div>
+                <button onclick="toggleRepeat()" id="btnRepeat" class="btn-icon"><svg class="w-6 h-6" fill="currentColor" viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v6z"/></svg></button>
+            </div>
+
+            <!-- BOTTOM ACTIONS -->
+            <div class="flex justify-between px-6 pt-4 border-t border-white/10">
+                <button onclick="document.getElementById('modalFx').classList.add('open')" class="flex flex-col items-center gap-1 text-gray-400 hover:text-white">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M9 3L5 6.99h3V14h2V6.99h3L9 3zm7 14.01V10h-2v7.01h-3L15 21l4-3.99h-3z"/></svg>
+                    <span class="text-[9px] font-bold">EFECTOS</span>
+                </button>
+                <button onclick="toggleDriveMode()" class="flex flex-col items-center gap-1 text-gray-400 hover:text-white">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>
+                    <span class="text-[9px] font-bold">AUTO</span>
+                </button>
+                <button onclick="addToFav()" id="btnFav" class="flex flex-col items-center gap-1 text-gray-400 hover:text-white">
+                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+                    <span class="text-[9px] font-bold">FAV</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL EFECTOS -->
+    <div id="modalFx" class="modal-bg">
+        <div class="sheet">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-white font-bold text-xl">Estudio de Audio</h3>
+                <button onclick="resetFx()" class="text-red-400 text-xs font-bold bg-red-500/10 px-3 py-1 rounded-full">RESET</button>
+            </div>
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <button onclick="toggleFx('boost')" id="fx-boost" class="col-span-2 p-4 bg-white/5 rounded-2xl border border-white/5 text-left flex items-center gap-3 active:scale-95 transition-all">
+                    <div class="w-10 h-10 rounded-full bg-red-500/20 text-red-500 flex items-center justify-center font-bold">2X</div>
+                    <div><p class="font-bold text-white">Boost 200%</p><p class="text-xs text-gray-500">Volumen Extremo</p></div>
+                </button>
+                <button onclick="toggleFx('slowed')" id="fx-slowed" class="p-4 bg-white/5 rounded-2xl border border-white/5 text-left active:scale-95 transition-all">
+                    <p class="text-violet-400 font-bold mb-1">Slowed</p><p class="text-xs text-gray-400">+ Reverb</p>
+                </button>
+                <button onclick="toggleFx('nightcore')" id="fx-nightcore" class="p-4 bg-white/5 rounded-2xl border border-white/5 text-left active:scale-95 transition-all">
+                    <p class="text-blue-400 font-bold mb-1">Nightcore</p><p class="text-xs text-gray-400">Rápido + Pitch</p>
+                </button>
+                <button onclick="toggleFx('8d')" id="fx-8d" class="p-4 bg-white/5 rounded-2xl border border-white/5 text-left active:scale-95 transition-all">
+                    <p class="text-emerald-400 font-bold mb-1">8D Audio</p><p class="text-xs text-gray-400">Orbital L/R</p>
+                </button>
+                <button onclick="toggleFx('bass')" id="fx-bass" class="p-4 bg-white/5 rounded-2xl border border-white/5 text-left active:scale-95 transition-all">
+                    <p class="text-orange-400 font-bold mb-1">Bass Boost</p><p class="text-xs text-gray-400">Profundo</p>
+                </button>
+            </div>
+            <button onclick="document.getElementById('modalFx').classList.remove('open')" class="w-full py-3 bg-white text-black font-bold rounded-full">Listo</button>
+        </div>
+    </div>
+
+    <!-- MODO CONDUCCION -->
+    <div id="driveMode" class="fixed inset-0 bg-black z-[100] hidden flex-col">
+        <div class="flex-1 flex flex-col items-center justify-center p-8 text-center">
+            <h2 id="driveTitle" class="text-4xl font-bold text-white mb-4 line-clamp-3">--</h2>
+            <p id="driveArtist" class="text-2xl text-[var(--accent)]">--</p>
+        </div>
+        <div class="h-1/3 flex border-t border-white/20">
+            <button onclick="prev()" class="flex-1 text-white bg-[#111] active:bg-[var(--accent)]"><svg class="w-16 h-16 mx-auto" fill="currentColor" viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg></button>
+            <button onclick="togglePlay()" class="flex-1 text-black bg-white active:bg-gray-300"><svg class="w-20 h-20 mx-auto" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+            <button onclick="next()" class="flex-1 text-white bg-[#111] active:bg-[var(--accent)]"><svg class="w-16 h-16 mx-auto" fill="currentColor" viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg></button>
+        </div>
+        <button onclick="toggleDriveMode()" class="py-6 text-red-500 font-bold bg-[#080808] text-xl">SALIR MODO COCHE</button>
+    </div>
+
+<script>
+    // --- Lógica del Reproductor Completa (Extraída del Single File) ---
+    const songs = JSON.parse(localStorage.getItem('playlistData') || '[]');
+    let currentId = localStorage.getItem('currentTrackId');
+    let currentIndex = songs.findIndex(s => s.id === currentId);
+    let isPlaying = false;
+    let audio = new Audio();
+    audio.crossOrigin = "anonymous";
+    
+    // Configs
+    const savedColor = localStorage.getItem('themeColor');
+    if(savedColor) document.documentElement.style.setProperty('--accent', savedColor);
+
+    // Audio Context y Efectos
+    let audioCtx, source, gainNode, panner, bassNode, trebleNode, analyser, compressor;
+    let effectState = { boost: false, slowed: false, nightcore: false, is8d: false, bass: false };
+    let interval8D = null; let angle8D = 0;
+
+    async function initAudioContext() {
+        if(audioCtx) return;
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        source = audioCtx.createMediaElementSource(audio);
+        gainNode = audioCtx.createGain();
+        panner = audioCtx.createStereoPanner();
+        bassNode = audioCtx.createBiquadFilter(); bassNode.type = 'lowshelf'; bassNode.frequency.value = 200;
+        trebleNode = audioCtx.createBiquadFilter(); trebleNode.type = 'highshelf'; trebleNode.frequency.value = 3000;
+        compressor = audioCtx.createDynamicsCompressor();
+        analyser = audioCtx.createAnalyser(); analyser.fftSize = 128;
+
+        // Cadena: Source -> Gain (Boost) -> Bass -> Treble -> Panner (8D) -> Compressor -> Analyser -> Dest
+        source.connect(gainNode);
+        gainNode.connect(bassNode);
+        bassNode.connect(trebleNode);
+        trebleNode.connect(panner);
+        panner.connect(compressor);
+        compressor.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        
+        startVisualizer();
+    }
+
+    function loadTrack(index) {
+        if(index < 0 || index >= songs.length) return;
+        currentIndex = index;
+        const track = songs[currentIndex];
+        localStorage.setItem('currentTrackId', track.id);
+        
+        // UI
+        document.getElementById('fullTitle').innerText = track.title;
+        document.getElementById('driveTitle').innerText = track.title;
+        document.getElementById('fullArtist').innerText = track.artist;
+        document.getElementById('driveArtist').innerText = track.artist;
+        document.getElementById('fullCover').src = track.cover || 'fondo_music.png';
+        
+        // Audio
+        audio.src = track.url; // Nota: en app real esto es un path de archivo
+        audio.load();
+        
+        // Estado Fav
+        const favs = JSON.parse(localStorage.getItem('favs')||'[]');
+        const btnFav = document.getElementById('btnFav');
+        btnFav.className = favs.includes(track.id) ? "flex flex-col items-center gap-1 btn-active" : "flex flex-col items-center gap-1 text-gray-400";
+        
+        // Lyrics
+        const savedLyrics = localStorage.getItem('lyrics_'+track.id);
+        document.getElementById('lyricsText').innerText = savedLyrics || "No hay letra disponible.";
+    }
+
+    function togglePlay() {
+        if(!audioCtx) initAudioContext();
+        if(audioCtx.state === 'suspended') audioCtx.resume();
+        
+        if(audio.paused) {
+            audio.play().then(() => {
+                isPlaying = true;
+                updatePlayIcons();
+                document.getElementById('coverContainerAnim').classList.add('playing-anim');
+            });
+        } else {
+            audio.pause();
+            isPlaying = false;
+            updatePlayIcons();
+            document.getElementById('coverContainerAnim').classList.remove('playing-anim');
+        }
+    }
+
+    function updatePlayIcons() {
+        const path = isPlaying ? "M6 19h4V5H6v14zm8-14v14h4V5h-4z" : "M8 5v14l11-7z";
+        document.querySelectorAll('button[onclick="togglePlay()"] svg path').forEach(p => p.setAttribute('d', path));
+    }
+
+    function next() { loadTrack((currentIndex + 1) % songs.length); togglePlay(); }
+    function prev() { loadTrack((currentIndex - 1 + songs.length) % songs.length); togglePlay(); }
+
+    audio.ontimeupdate = () => {
+        const pct = (audio.currentTime / audio.duration) * 100 || 0;
+        document.getElementById('progress').value = pct;
+        document.getElementById('currTime').innerText = fmt(audio.currentTime);
+        document.getElementById('totTime').innerText = fmt(audio.duration || 0);
+        document.getElementById('progress').style.background = `linear-gradient(to right, var(--accent) ${pct}%, rgba(255,255,255,0.1) ${pct}%)`;
+    };
+    audio.onended = next;
+    document.getElementById('progress').oninput = (e) => audio.currentTime = (e.target.value/100) * audio.duration;
+    
+    function fmt(s) { const m=Math.floor(s/60), sc=Math.floor(s%60); return `${m}:${sc<10?'0'+sc:sc}`; }
+
+    // --- EFECTOS ---
+    function toggleFx(type) {
+        if(!audioCtx) initAudioContext();
+        effectState[type] = !effectState[type];
+        const btn = document.getElementById('fx-'+type);
+        if(effectState[type]) btn.classList.add('border-[var(--accent)]', 'bg-[var(--accent)]/10');
+        else btn.classList.remove('border-[var(--accent)]', 'bg-[var(--accent)]/10');
+        
+        applyEffects();
+    }
+
+    function applyEffects() {
+        const now = audioCtx.currentTime;
+        // Boost
+        gainNode.gain.linearRampToValueAtTime(effectState.boost ? 2.0 : 1.0, now + 0.1);
+        
+        // Speed/Pitch
+        if(effectState.slowed) { audio.playbackRate = 0.85; audio.preservesPitch = false; }
+        else if(effectState.nightcore) { audio.playbackRate = 1.25; audio.preservesPitch = false; }
+        else { audio.playbackRate = 1.0; audio.preservesPitch = true; }
+        
+        // Bass
+        bassNode.gain.linearRampToValueAtTime(effectState.bass ? 10 : 0, now + 0.1);
+        
+        // 8D
+        if(effectState.is8d) {
+            if(!interval8D) interval8D = setInterval(() => { angle8D += 0.05; panner.pan.value = Math.sin(angle8D); }, 50);
+        } else {
+            clearInterval(interval8D); interval8D = null; panner.pan.value = 0;
+        }
+        
+        // Badges
+        const c = document.getElementById('activeFxBadges'); c.innerHTML = '';
+        if(effectState.boost) c.innerHTML += '<span class="px-2 py-0.5 rounded bg-red-500/20 text-red-400 text-[10px] font-bold">BOOST</span>';
+        if(effectState.slowed) c.innerHTML += '<span class="px-2 py-0.5 rounded bg-violet-500/20 text-violet-400 text-[10px] font-bold">SLOW</span>';
+        if(effectState.nightcore) c.innerHTML += '<span class="px-2 py-0.5 rounded bg-blue-500/20 text-blue-400 text-[10px] font-bold">NIGHTCORE</span>';
+        if(effectState.is8d) c.innerHTML += '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 text-[10px] font-bold">8D</span>';
+    }
+
+    function resetFx() {
+        effectState = { boost: false, slowed: false, nightcore: false, is8d: false, bass: false };
+        document.querySelectorAll('[id^=fx-]').forEach(b => b.classList.remove('border-[var(--accent)]', 'bg-[var(--accent)]/10'));
+        applyEffects();
+    }
+
+    // --- VISUALIZADOR ---
+    function startVisualizer() {
+        const canvas = document.getElementById('visualizerCanvas');
+        const ctx = canvas.getContext('2d');
+        const bufferLength = analyser.frequencyBinCount;
+        const dataArray = new Uint8Array(bufferLength);
+        
+        function draw() {
+            requestAnimationFrame(draw);
+            analyser.getByteFrequencyData(dataArray);
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            const barWidth = (canvas.width / bufferLength) * 2.5;
+            let x = 0;
+            for(let i = 0; i < bufferLength; i++) {
+                const barHeight = (dataArray[i] / 255) * canvas.height;
+                ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent');
+                ctx.fillRect(x, canvas.height - barHeight, barWidth, barHeight);
+                x += barWidth + 1;
+            }
+        }
+        draw();
+    }
+
+    // --- UTILS ---
+    function addToFav() {
+        if(!songs[currentIndex]) return;
+        const id = songs[currentIndex].id;
+        let favs = JSON.parse(localStorage.getItem('favs')||'[]');
+        if(favs.includes(id)) favs = favs.filter(f => f!==id);
+        else favs.push(id);
+        localStorage.setItem('favs', JSON.stringify(favs));
+        
+        const btnFav = document.getElementById('btnFav');
+        btnFav.className = favs.includes(id) ? "flex flex-col items-center gap-1 btn-active" : "flex flex-col items-center gap-1 text-gray-400";
+    }
+
+    function toggleLyrics() {
+        const overlay = document.getElementById('lyricsOverlay');
+        const btn = document.getElementById('btnLyrics');
+        if(overlay.classList.contains('hidden')) {
+            overlay.classList.remove('hidden'); overlay.classList.add('flex');
+            btn.classList.add('text-[var(--accent)]');
+        } else {
+            overlay.classList.add('hidden'); overlay.classList.remove('flex');
+            btn.classList.remove('text-[var(--accent)]');
+        }
+    }
+    
+    function editLyrics() {
+        const newL = prompt("Pega la letra aquí:", document.getElementById('lyricsText').innerText);
+        if(newL) {
+            localStorage.setItem('lyrics_'+songs[currentIndex].id, newL);
+            document.getElementById('lyricsText').innerText = newL;
+        }
+    }
+
+    function toggleDriveMode() {
+        const el = document.getElementById('driveMode');
+        if(el.classList.contains('hidden')) { el.classList.remove('hidden'); el.classList.add('flex'); }
+        else { el.classList.add('hidden'); el.classList.remove('flex'); }
+    }
+
+    // Auto-init
+    if(currentIndex === -1 && songs.length > 0) currentIndex = 0;
+    if(songs.length > 0) loadTrack(currentIndex);
+    else { document.getElementById('fullTitle').innerText = "Biblioteca Vacía"; }
+</script>
+</body>
+</html>
